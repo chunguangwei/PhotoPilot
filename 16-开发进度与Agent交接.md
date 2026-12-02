@@ -6,7 +6,7 @@
 - iPhone 13 用保留的实际 WebDAV 配置看到相框在 73 张照片队列中连续前进。覆盖含目录页修复的开发包后，使用原 WebDAV 配置和原选中目录点「完成」，收到「来源已连接」并返回相框列表，仍显示 73 张照片。首次零选择与索引失败用测试夹具验证。
 - iOS 构建及静态分析通过，模拟器定向 8 项通过，含 SMB 与 WebDAV 适配器。Android Debug 构建、lint 与单测通过。Android 真机和实际 SMB 服务未实测。`make check` 仍命中既有设计资源摘要过期项。
 
-- iOS 1.4.21（82）已归档并导出签名 IPA，深度验签通过。包在 `.build/store-1.4.21/PhotoPilot.ipa`，更新说明在 `store/appstore/review/Store1421Update.md`。未上传、未送审。
+- iOS 1.4.21（82）已归档并导出签名 IPA，深度验签通过。包在 `.build/store-1.4.21/PhotoPilot.ipa`，更新说明在 `store/appstore/review/Store1421Update.md`。同日 12:37 Xcode 确认上传成功，Apple 已开始处理构建。MediaPipeTasksCommon、MediaPipeTasksRetrieval 和 ONNX Runtime 缺少 dSYM。未送审，由用户提交。
 
 - Android 1.4.29（90）正式构建、lint 和单测通过，签名指纹与上一版一致。GitHub 版本为 `v1.4.29`，发布资产为签名 APK 和 SHA-256 校验表。
 
