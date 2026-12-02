@@ -52,8 +52,8 @@ android {
         applicationId = "dev.photopilot.scaffold"
         minSdk = 29
         targetSdk = 36
-        versionCode = 89
-        versionName = "1.4.28"
+        versionCode = 90
+        versionName = "1.4.29"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

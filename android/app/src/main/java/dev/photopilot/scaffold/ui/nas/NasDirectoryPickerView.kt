@@ -28,6 +28,8 @@ class NasDirectoryPickerView(context: Context) : LinearLayout(context) {
     private val listColumn: LinearLayout
     private val countLine: TextView
     private val confirmButton: View
+    private val submitStatus: TextView
+    private var submitting = false
     private val recursiveToggle: CheckBox
 
     init {
@@ -93,8 +95,13 @@ class NasDirectoryPickerView(context: Context) : LinearLayout(context) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(R.dimen.pp_text_body))
             setTextColor(context.getColor(R.color.pp_text_primary))
         }
+        submitStatus = TextView(context).apply {
+            setTextColor(context.getColor(R.color.pp_text_secondary))
+            visibility = GONE
+        }
+        bottomBar.addView(submitStatus, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         confirmButton = primaryButton(context, R.string.common_save).apply {
-            setOnClickListener { if (selected.isNotEmpty()) onConfirm?.invoke(selected.toSet(), recursive) }
+            setOnClickListener { if (!submitting && selected.isNotEmpty()) onConfirm?.invoke(selected.toSet(), recursive) }
         }
         bottomBar.addView(countLine, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         recursiveToggle = CheckBox(context).apply {
@@ -268,12 +275,30 @@ class NasDirectoryPickerView(context: Context) : LinearLayout(context) {
         load(currentDir.substringBeforeLast('/', ""))
     }
 
+    fun setSubmissionState(active: Boolean, failed: Boolean = false) {
+        submitting = active
+        val chinese = resources.configuration.locales[0].language == "zh"
+        submitStatus.text = when {
+            active -> if (chinese) "正在保存来源并索引照片…" else "Saving source and indexing photos…"
+            failed -> if (chinese) "未能完成来源配置。请检查连接，再点「保存」重试。" else "Couldn’t finish adding this source. Check the connection and tap Save to retry."
+            else -> ""
+        }
+        submitStatus.visibility = if (active || failed) VISIBLE else GONE
+        recursiveToggle.isEnabled = !active
+        refreshCount()
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        if (submitting) true else super.dispatchTouchEvent(event)
+
     private fun refreshCount() {
         val res = resources
         val count = selected.size
-        countLine.text = res.getQuantityString(R.plurals.sources_folders_count, count, count)
-        confirmButton.isEnabled = count > 0
-        confirmButton.alpha = if (count > 0) 1f else DISABLED_ALPHA
+        countLine.text = if (count == 0) {
+            if (res.configuration.locales[0].language == "zh") "未选择目录" else "No folders selected"
+        } else res.getQuantityString(R.plurals.sources_folders_count, count, count)
+        confirmButton.isEnabled = count > 0 && !submitting
+        confirmButton.alpha = if (confirmButton.isEnabled) 1f else DISABLED_ALPHA
     }
 
     private companion object {

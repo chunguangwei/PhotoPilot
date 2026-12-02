@@ -725,7 +725,8 @@ final class NasAddViewController: UIViewController, UITextFieldDelegate {
             path: rootPath,
             selection: preselected
         ) { [weak self] directories, recursive in
-            self?.finish(directories: directories, recursive: recursive)
+            guard let self else { throw CancellationError() }
+            try await finish(directories: directories, recursive: recursive)
         }
         navigationController?.pushViewController(picker, animated: true)
     }
@@ -749,84 +750,75 @@ final class NasAddViewController: UIViewController, UITextFieldDelegate {
         localButton.isOptionSelected = !catalogOnly
     }
 
-    private func finish(directories: [String], recursive: Bool) {
+    private func finish(directories: [String], recursive: Bool) async throws {
         guard let endpoint = testedEndpoint,
               let credential = testedCredential,
-              let normalized = NasScope.normalizeScope(directories) else { return }
+              let normalized = NasScope.normalizeScope(directories) else { throw NasTransportError.unavailable }
         let fingerprint = NasAddress.sourceFingerprint(
             scheme: endpoint.scheme,
             host: endpoint.host,
             port: endpoint.port,
             path: endpoint.path
         )
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                guard environment.credentialStore.save(
-                    fingerprint: fingerprint,
-                    credential: credential
-                ) else {
-                    showError(key: "error.src_unavailable.body")
-                    navigationController?.popToViewController(self, animated: true)
-                    return
+        guard environment.credentialStore.save(
+            fingerprint: fingerprint,
+            credential: credential
+        ) else {
+            throw NasTransportError.unavailable
+        }
+        if let current = try environment.sources.webdavSources().first(where: { $0.endpointKey == fingerprint }) {
+            try await environment.stopSourceWork(sourceID: current.id)
+        }
+        let sourceID = isSmbSelected
+            ? try environment.sources.ensureSmbSource(
+                endpointKey: fingerprint,
+                displayName: endpoint.host,
+                recursive: recursive,
+                directories: normalized,
+                catalogOnly: catalogOnly
+            )
+            : try environment.sources.ensureWebdavSource(
+                endpointKey: fingerprint,
+                displayName: endpoint.host,
+                recursive: recursive,
+                directories: normalized,
+                catalogOnly: catalogOnly
+            )
+        if let prefillEndpoint {
+            let oldKey = NasAddress.sourceFingerprint(
+                scheme: prefillEndpoint.scheme,
+                host: prefillEndpoint.host,
+                port: prefillEndpoint.port,
+                path: prefillEndpoint.path
+            )
+            if oldKey != fingerprint {
+                if let old = try environment.sources.webdavSources()
+                    .first(where: { $0.endpointKey == oldKey }) {
+                    try await environment.disconnectSource(sourceID: old.id, keepCopies: true)
+                } else {
+                    environment.credentialStore.delete(fingerprint: oldKey)
                 }
-                if let current = try environment.sources.webdavSources().first(where: { $0.endpointKey == fingerprint }) {
-                    try await environment.stopSourceWork(sourceID: current.id)
-                }
-                let sourceID = isSmbSelected
-                    ? try environment.sources.ensureSmbSource(
-                        endpointKey: fingerprint,
-                        displayName: endpoint.host,
-                        recursive: recursive,
-                        directories: normalized,
-                        catalogOnly: catalogOnly
-                    )
-                    : try environment.sources.ensureWebdavSource(
-                        endpointKey: fingerprint,
-                        displayName: endpoint.host,
-                        recursive: recursive,
-                        directories: normalized,
-                        catalogOnly: catalogOnly
-                    )
-                if let prefillEndpoint {
-                    let oldKey = NasAddress.sourceFingerprint(
-                        scheme: prefillEndpoint.scheme,
-                        host: prefillEndpoint.host,
-                        port: prefillEndpoint.port,
-                        path: prefillEndpoint.path
-                    )
-                    if oldKey != fingerprint {
-                        if let old = try environment.sources.webdavSources()
-                            .first(where: { $0.endpointKey == oldKey }) {
-                            try await environment.disconnectSource(sourceID: old.id, keepCopies: true)
-                        } else {
-                            environment.credentialStore.delete(fingerprint: oldKey)
-                        }
-                    }
-                }
-                let source = try environment.sources.webdavSources().first { $0.id == sourceID }
-                if source?.catalogOnly == true {
-                    _ = try await environment.remoteMedia.index(sourceID: sourceID)
-                    if let onCatalogReady { onCatalogReady(sourceID) }
-                    else { dismiss(animated: true) }
-                    return
-                }
-                if onCatalogReady != nil { _ = try await environment.remoteMedia.index(sourceID: sourceID) }
-                let runner = isSmbSelected
-                    ? try await environment.startSmbImport(sourceID: sourceID)
-                    : try await environment.startWebDavImport(sourceID: sourceID)
-                if let onCatalogReady {
-                    onCatalogReady(sourceID)
-                    return
-                }
-                navigationController?.pushViewController(
-                    ImportProgressViewController(runner: runner, environment: environment),
-                    animated: true
-                )
-            } catch {
-                showError(key: "error.src_unavailable.body")
             }
         }
+        let source = try environment.sources.webdavSources().first { $0.id == sourceID }
+        if source?.catalogOnly == true {
+            _ = try await environment.remoteMedia.index(sourceID: sourceID)
+            if let onCatalogReady { onCatalogReady(sourceID) }
+            else { dismiss(animated: true) }
+            return
+        }
+        if onCatalogReady != nil { _ = try await environment.remoteMedia.index(sourceID: sourceID) }
+        let runner = isSmbSelected
+            ? try await environment.startSmbImport(sourceID: sourceID)
+            : try await environment.startWebDavImport(sourceID: sourceID)
+        if let onCatalogReady {
+            onCatalogReady(sourceID)
+            return
+        }
+        navigationController?.pushViewController(
+            ImportProgressViewController(runner: runner, environment: environment),
+            animated: true
+        )
     }
 
     @objc private func handleBack() {

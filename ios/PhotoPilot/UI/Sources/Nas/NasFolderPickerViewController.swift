@@ -4,7 +4,7 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
     private let listFolders: @Sendable (String) async throws -> [String]
     private let path: String
     private let selection: DirectorySelection
-    private let onFinish: ([String], Bool) -> Void
+    private let onFinish: ([String], Bool) async throws -> Void
 
     private let table = UITableView(frame: .zero, style: .plain)
     private var folders: [String] = []
@@ -14,6 +14,9 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
     private let wholeControl = UIControl()
     private let wholeIcon = UIImageView()
     private let countLabel = UILabel()
+    private let saveStatus = UILabel()
+    private let backButton = ActionButton(titleKey: "common.back", style: .secondary)
+    private var saving = false
     private let recursiveSwitch = UISwitch()
     private let confirmButton = ActionButton(titleKey: "common.done", style: .primary)
 
@@ -21,7 +24,7 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         listFolders: @escaping @Sendable (String) async throws -> [String],
         path: String,
         selection: DirectorySelection,
-        onFinish: @escaping ([String], Bool) -> Void
+        onFinish: @escaping ([String], Bool) async throws -> Void
     ) {
         self.listFolders = listFolders
         self.path = path
@@ -39,7 +42,6 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         super.viewDidLoad()
         view.backgroundColor = ThemeColor.canvas
 
-        let backButton = ActionButton(titleKey: "common.back", style: .secondary)
         backButton.addTarget(self, action: #selector(handleBack), for: .touchUpInside)
         let titleLabel = UILabel()
         titleLabel.text = L10n.string("source.nas.choose_folders")
@@ -82,6 +84,7 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         wholeRow.translatesAutoresizingMaskIntoConstraints = false
         wholeControl.translatesAutoresizingMaskIntoConstraints = false
         wholeControl.addTarget(self, action: #selector(handleWholeToggle), for: .touchUpInside)
+        wholeControl.isAccessibilityElement = true
         wholeControl.accessibilityLabel = L10n.string("source.nas.picker_whole")
         wholeControl.accessibilityTraits = [.button]
         wholeControl.heightAnchor.constraint(
@@ -133,7 +136,11 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         countLabel.textColor = ThemeColor.textSecondary
         confirmButton.addTarget(self, action: #selector(handleConfirm), for: .touchUpInside)
 
-        let bottomBar = UIStackView(arrangedSubviews: [recursiveRow, countLabel, confirmButton])
+        saveStatus.font = ThemeFont.meta()
+        saveStatus.adjustsFontForContentSizeCategory = true
+        saveStatus.numberOfLines = 0
+        saveStatus.isHidden = true
+        let bottomBar = UIStackView(arrangedSubviews: [recursiveRow, countLabel, saveStatus, confirmButton])
         bottomBar.axis = .vertical
         bottomBar.spacing = ThemeMetrics.space8
         bottomBar.translatesAutoresizingMaskIntoConstraints = false
@@ -249,12 +256,15 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
 
     private func updateBottomBar() {
         let count = selection.paths.count
-        countLabel.text = String(
-            format: L10n.string("sources.folders_count"),
-            count
-        )
-        confirmButton.isEnabled = count > 0
-        confirmButton.alpha = count > 0 ? 1 : ThemeMetrics.controlOpacity
+        countLabel.text = count == 0
+            ? AIText.value("No folders selected", "未选择目录")
+            : FormatStrings.string("sources.folders_count", count)
+        confirmButton.isEnabled = count > 0 && !saving
+        confirmButton.alpha = confirmButton.isEnabled ? 1 : ThemeMetrics.controlOpacity
+        backButton.isEnabled = !saving
+        wholeControl.isEnabled = !saving
+        recursiveSwitch.isEnabled = !saving
+        table.isUserInteractionEnabled = !saving
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -277,7 +287,7 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         cell.contentConfiguration = content
         cell.backgroundColor = .clear
         cell.accessoryType = .detailDisclosureButton
-        cell.accessibilityTraits = [.button]
+        cell.accessibilityTraits = selected ? [.button, .selected] : [.button]
         return cell
     }
 
@@ -320,11 +330,31 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
     }
 
     @objc private func handleConfirm() {
-        guard !selection.paths.isEmpty else { return }
-        onFinish(Array(selection.paths).sorted(), selection.recursive)
+        guard !saving, !selection.paths.isEmpty else { return }
+        saving = true
+        saveStatus.text = AIText.value("Saving source and indexing photos…", "正在保存来源并索引照片…")
+        saveStatus.textColor = ThemeColor.textSecondary
+        saveStatus.isHidden = false
+        updateBottomBar()
+        let paths = Array(selection.paths).sorted()
+        let recursive = selection.recursive
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await onFinish(paths, recursive)
+                saveStatus.isHidden = true
+            } catch {
+                saveStatus.text = AIText.value("Couldn’t finish adding this source. Check the connection and tap Done to retry.",
+                    "未能完成来源配置。请检查连接，再点「完成」重试。")
+                saveStatus.textColor = ThemeColor.statusError
+            }
+            saving = false
+            updateBottomBar()
+        }
     }
 
     @objc private func handleBack() {
+        guard !saving else { return }
         if let navigationController, navigationController.viewControllers.first != self {
             navigationController.popViewController(animated: true)
         } else {

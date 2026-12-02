@@ -450,6 +450,7 @@ final class PlayerViewController: UIViewController {
         ])
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
 
         NSLayoutConstraint.activate([
@@ -2064,9 +2065,13 @@ final class PlayerViewController: UIViewController {
         emptyTitle.adjustsFontForContentSizeCategory = true
         emptyTitle.textColor = ThemeColor.textPrimary
         emptyTitle.textAlignment = .center
+        emptyTitle.numberOfLines = 0
         emptyTitle.accessibilityTraits.insert(.header)
         let emptyBody = UILabel()
-        emptyBody.text = L10n.string("player.empty_body")
+        emptyBody.text = AIText.value(
+            "Choose other photos, or retry after your NAS is available.",
+            "可以重新选片，或在 NAS 恢复连接后重试。"
+        )
         emptyBody.font = ThemeFont.body()
         emptyBody.adjustsFontForContentSizeCategory = true
         emptyBody.textColor = ThemeColor.textSecondary
@@ -2074,15 +2079,20 @@ final class PlayerViewController: UIViewController {
         emptyBody.numberOfLines = 0
         let chooseButton = ActionButton(titleKey: "player.empty_action_choose", style: .primary)
         chooseButton.addTarget(self, action: #selector(handleEmptyChoose), for: .touchUpInside)
-        let downloadsButton = ActionButton(titleKey: "player.empty_action_downloads", style: .secondary)
-        downloadsButton.addTarget(self, action: #selector(handleEmptyDownloads), for: .touchUpInside)
+        let retryButton = ActionButton(titleKey: "common.retry", style: .secondary)
+        retryButton.addTarget(self, action: #selector(handleEmptyRetry), for: .touchUpInside)
+        let backButton = ActionButton(titleKey: "common.back", style: .secondary)
+        backButton.addTarget(self, action: #selector(handleExit), for: .touchUpInside)
+        let recoveryActions = UIStackView(arrangedSubviews: [backButton, retryButton])
+        recoveryActions.spacing = ThemeMetrics.space8
+        recoveryActions.distribution = .fillEqually
         emptyOverlay.axis = .vertical
         emptyOverlay.alignment = .center
         emptyOverlay.spacing = ThemeMetrics.space16
         emptyOverlay.addArrangedSubview(emptyTitle)
         emptyOverlay.addArrangedSubview(emptyBody)
         emptyOverlay.addArrangedSubview(chooseButton)
-        emptyOverlay.addArrangedSubview(downloadsButton)
+        emptyOverlay.addArrangedSubview(recoveryActions)
         emptyOverlay.isHidden = true
         emptyOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(emptyOverlay)
@@ -2180,7 +2190,7 @@ final class PlayerViewController: UIViewController {
             restClockTask = nil
         }
         emptyOverlay.isHidden = !isEmpty
-        safeOverlay.isHidden = !safeImageShown
+        safeOverlay.isHidden = !safeImageShown || isEmpty
         if isResting {
             view.backgroundColor = ThemeColor.restSurface
         } else {
@@ -2431,18 +2441,18 @@ final class PlayerViewController: UIViewController {
     }
 
     @objc private func handleEmptyChoose() {
+        guard presentedViewController == nil else { return }
         let editor = FrameEditViewController(environment: environment, frameID: frameID)
         editor.modalPresentationStyle = .fullScreen
         present(editor, animated: true)
     }
 
-    @objc private func handleEmptyDownloads() {
-        Task { [weak self] in
-            guard let self, let job = try? await environment.latestLocalPhotosJob() else { return }
-            let runner = environment.openRunner(jobID: job.id)
-            let progress = ImportProgressViewController(runner: runner, environment: environment)
-            progress.modalPresentationStyle = .fullScreen
-            present(progress, animated: true)
+    @objc private func handleEmptyRetry() {
+        guard presentedViewController == nil else { return }
+        if controllerState == PlaybackController.failed {
+            dispatch(PlaybackEvent(type: "user_retry"))
+        } else {
+            rebuildQueue(keepIndex: true)
         }
     }
 

@@ -286,6 +286,43 @@ final class RemoteProtocolTests: XCTestCase {
         XCTAssertTrue(frames.presentedViewController is FrameEditViewController)
     }
 
+    func testNASScopePickerShowsEmptySelectionAndAllowsRetryOnIndexFailure() async throws {
+        let selection = DirectorySelection()
+        var attempts = 0
+        var confirmed: [String] = []
+        let picker = NasFolderPickerViewController(listFolders: { _ in ["Photos"] }, path: "", selection: selection) { paths, _ in
+            attempts += 1
+            if attempts == 1 { throw NasTransportError.unavailable }
+            confirmed = paths
+        }
+
+        picker.loadViewIfNeeded()
+        picker.beginAppearanceTransition(true, animated: false)
+        picker.endAppearanceTransition()
+        func descendants(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(descendants) }
+        let views = descendants(picker.view)
+        let labels = views.compactMap { $0 as? UILabel }
+        let done = try XCTUnwrap(views.compactMap { $0 as? ActionButton }.first { $0.accessibilityLabel == L10n.string("common.done") })
+        XCTAssertFalse(done.isEnabled)
+        XCTAssertTrue(labels.contains { $0.text == AIText.value("No folders selected", "未选择目录") })
+        let table = try XCTUnwrap(views.compactMap { $0 as? UITableView }.first)
+        for _ in 0..<100 where picker.tableView(table, numberOfRowsInSection: 0) == 0 {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(picker.tableView(table, numberOfRowsInSection: 0), 1)
+        picker.tableView(table, didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(done.isEnabled)
+        done.sendActions(for: .touchUpInside)
+        XCTAssertFalse(done.isEnabled)
+        for _ in 0..<100 where !done.isEnabled { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(labels.contains { !$0.isHidden && $0.textColor == ThemeColor.statusError })
+        XCTAssertTrue(done.isEnabled)
+        done.sendActions(for: .touchUpInside)
+        for _ in 0..<100 where !done.isEnabled { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(attempts, 2)
+        XCTAssertEqual(confirmed, ["Photos"])
+    }
+
     func testGridCellShowsLoadingAndOffersRetryAfterFailure() {
         let cell = AssetGridCell(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         cell.configure(assetID: "fixture", accessibilityText: "Photo")

@@ -47,8 +47,12 @@
       "codesignDeepStrict": "passed",
       "iPhone13FixtureTestsOnSameSourceBeforeVersionBump": 8
     },
-    "uploaded": false,
-    "submitted": false
+    "uploaded": true,
+    "submitted": true,
+    "uploadedDate": "2026-11-27",
+    "uploadVerification": "Xcode reported Uploaded PhotoPilot and EXPORT SUCCEEDED. Build processing and review submission were not verified.",
+    "submittedDate": "2026-11-27",
+    "submissionVerification": "Confirmed by user in App Store Connect."
   },
   "repositoryChecks": "make check stopped at the pre-existing design asset digest check",
   "remainingDeviceCoverage": "User NAS, prolonged playback under weak network conditions, and Android device UI"

@@ -102,6 +102,47 @@ final class PlayerFirstPhotoTests: XCTestCase {
         XCTAssertEqual(downloads, 4)
     }
 
+    func testEmptyPlayerLetsUserChoosePhotosAndExitWithoutNAS() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let controller = PersistenceController(storeURL: root.appendingPathComponent("library.db"))
+        let environment = AppEnvironment(persistence: controller)
+        let frameID = try await environment.frameManager.createFrame(name: "Unavailable NAS", storageMode: .remote)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        let host = UIViewController()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousWindow?.makeKey()
+        }
+        let player = PlayerViewController(environment: environment, frameID: frameID)
+        player.modalPresentationStyle = .fullScreen
+        host.present(player, animated: false)
+        for _ in 0..<200 where player.controllerState != PlaybackController.empty {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(player.controllerState, PlaybackController.empty)
+        func control(_ key: String, in view: UIView) -> ActionButton? {
+            if let button = view as? ActionButton, button.accessibilityLabel == L10n.string(key), !button.isHidden { return button }
+            return view.subviews.lazy.compactMap { control(key, in: $0) }.first
+        }
+        let choose = try XCTUnwrap(control("player.empty_action_choose", in: player.view))
+        XCTAssertTrue((player.view.gestureRecognizers ?? []).allSatisfy { !$0.cancelsTouchesInView })
+        _ = try XCTUnwrap(control("common.retry", in: player.view))
+        let back = try XCTUnwrap(control("common.back", in: player.view))
+        choose.sendActions(for: .touchUpInside)
+        let editor = try XCTUnwrap(player.presentedViewController as? FrameEditViewController)
+        for _ in 0..<100 where editor.isBeingPresented { try await Task.sleep(nanoseconds: 10_000_000) }
+        await withCheckedContinuation { continuation in
+            editor.dismiss(animated: false) { continuation.resume() }
+        }
+        back.sendActions(for: .touchUpInside)
+        for _ in 0..<100 where host.presentedViewController != nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertNil(host.presentedViewController)
+    }
+
     func testMissingPreviewShowsLoadingAndExitPreventsLateTexture() async throws {
         let (player, source, _, _) = try await prepare(preview: false)
         let imageView = try XCTUnwrap(value("frontImageView", in: player, as: UIImageView.self))

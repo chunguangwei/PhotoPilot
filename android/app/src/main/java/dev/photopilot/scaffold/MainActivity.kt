@@ -1438,14 +1438,26 @@ class MainActivity : Activity() {
             }
         }
         view.onConfirm = { selected, recursive ->
-            scope.launch { createNasSourceAndImport(conn, selected, recursive) }
+            if (!nasSaveInFlight) {
+                view.setSubmissionState(active = true)
+                scope.launch {
+                    try {
+                        createNasSourceAndImport(conn, selected, recursive)
+                        view.setSubmissionState(active = false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        view.setSubmissionState(active = false, failed = true)
+                    }
+                }
+            }
         }
         root.pushOverlay(view)
     }
 
     private suspend fun createNasSourceAndImport(conn: NasConnection, selected: Set<String>, recursive: Boolean) {
-        val env = environment ?: return
-        val dirs = NasScope.normalizeDirectories(selected.toList()) ?: return
+        val env = checkNotNull(environment)
+        val dirs = requireNotNull(NasScope.normalizeDirectories(selected.toList()))
         if (nasSaveInFlight) return
         nasSaveInFlight = true
         try {
@@ -1467,41 +1479,30 @@ class MainActivity : Activity() {
                     mapOf("catalogOnly" to conn.form.catalogOnly, "directories" to dirs),
             )
             val editContext = nasEditContext
-            try {
-                withContext(Dispatchers.IO) {
-                    existing?.let { source ->
-                        env.remoteCopies.cancelSource(source.id)
-                        env.database.importJobDao().getBySource(source.id).forEach { env.runner.cancel(it.id) }
-                    }
-                    env.credentialStore.save(conn.fingerprint, credentialJson)
-                    val ensured = env.localSources.ensureNasSource(
-                        if (conn.protocol == "smb") SourceType.SMB else SourceType.WEBDAV,
-                        conn.fingerprint,
-                        NasAddress.displayName(conn.protocol, conn.host, conn.port),
-                        WebDavSourceAdapter.WEBDAV_CAPABILITY_FLAGS,
-                        requestedSettings,
-                    )
-                    val source = if (existing != null && ensured.epoch == existing.epoch) {
-                        ensured.copy(status = SourceStatus.ACTIVE, epoch = ensured.epoch + 1, updatedAt = System.currentTimeMillis()).also { env.database.sourceDao().update(it) }
-                    } else ensured
-                    val newJobId = if (conn.form.catalogOnly) {
-                        env.remoteMedia.index(source.id, scopeJson, conn.adapterFor(recursive), expectedEpoch = source.epoch)
-                        null
-                    } else {
-                        val id = env.coordinator.createJob(source.id, scopeJson)
-                        env.registerNasAdapter(id, conn.adapterFor(recursive))
-                        env.remoteMedia.index(source.id, scopeJson, conn.adapterFor(recursive), expectedEpoch = source.epoch)
-                        env.runner.start(id)
-                        id
-                    }
-                    env.localSources.clearSyncError(source.id, source.epoch, source.status)
-                    newJobId
+            withContext(Dispatchers.IO) {
+                existing?.let { source ->
+                    env.remoteCopies.cancelSource(source.id)
+                    env.database.importJobDao().getBySource(source.id).forEach { env.runner.cancel(it.id) }
                 }
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (failure: Exception) {
-                AlertDialog.Builder(this).setMessage(R.string.error_store_write_failed_body).setPositiveButton(R.string.common_close, null).show()
-                return
+                env.credentialStore.save(conn.fingerprint, credentialJson)
+                val ensured = env.localSources.ensureNasSource(
+                    if (conn.protocol == "smb") SourceType.SMB else SourceType.WEBDAV,
+                    conn.fingerprint,
+                    NasAddress.displayName(conn.protocol, conn.host, conn.port),
+                    WebDavSourceAdapter.WEBDAV_CAPABILITY_FLAGS,
+                    requestedSettings,
+                )
+                val source = if (existing != null && ensured.epoch == existing.epoch) {
+                    ensured.copy(status = SourceStatus.ACTIVE, epoch = ensured.epoch + 1, updatedAt = System.currentTimeMillis()).also { env.database.sourceDao().update(it) }
+                } else ensured
+                val adapter = conn.adapterFor(recursive)
+                env.remoteMedia.index(source.id, scopeJson, adapter, expectedEpoch = source.epoch)
+                if (!conn.form.catalogOnly) {
+                    val id = env.coordinator.createJob(source.id, scopeJson)
+                    env.registerNasAdapter(id, adapter)
+                    env.runner.start(id)
+                }
+                env.localSources.clearSyncError(source.id, source.epoch, source.status)
             }
             if (editContext != null && editContext.endpointKey != conn.fingerprint) {
                 withContext(Dispatchers.IO) {
@@ -3818,6 +3819,7 @@ class MainActivity : Activity() {
     @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
         val top = root.topOverlay()
+        if (nasSaveInFlight && top is NasDirectoryPickerView) return
         val editor = frameEditView
         if (top != null && editor != null && top === editor) {
             handleEditorBack(editor, editor.hasChanges())
