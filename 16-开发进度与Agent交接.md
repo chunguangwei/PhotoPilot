@@ -1,13 +1,24 @@
 # PhotoPilot · 光屿 — 开发进度与 Agent 交接
 
+## 2026-12-11 iOS 播放页重复显示超时
+
+- 真机监测约 11 分钟，60 次 WebDAV 请求均返回 HTTP 200。用户同时反馈播放器换图后持续显示超时。源码确认成功加载仅隐藏旧提示，换图刷新可根据保留的跳过标志再次显示旧文本。
+- 新照片显示时清除旧加载错误和跳过标志，同时保留当前节日提示。模拟器播放器定向回归 6 项通过，包含首张超时后另一张成功显示的场景。同日覆盖安装到 iPhone 13，原应用容器和 73 张照片的相框保留。实际 WebDAV 返回 HTTP 200，真机诊断记录第 4 至第 9 张照片显示时提示均隐藏。验证结束后重新覆盖安装常规修复开发包并启动。
+
+- Android 源码核对确认成功换图隐藏错误提示，状态刷新不会将旧超时重新显示，本轮无需修改 Android。
+- `make check` 的契约、词条、Schema 和夹具校验通过，仍命中既有设计资源摘要过期项。
+- iOS 1.4.22（83）已签名归档，12 月 11 日 Xcode 确认上传成功，构建进入 Apple 处理。三个第三方框架缺少 dSYM，审核由用户提交。
+- iOS 1.4.22（83）的版本说明见 `store/appstore/review/Store1422Update.md`。
+
 ## 2026-12-02 双端 NAS 目录选择与保存反馈
 
 - SMB 和 WebDAV 共用目录选择页，首次无选项时显示「未选择目录」，编辑既有来源时保留已选路径。提交阶段显示索引进度并防止重复保存；失败时目录和递归选择仍在，错误在当前页展示并可重试。
 - iPhone 13 用保留的实际 WebDAV 配置看到相框在 73 张照片队列中连续前进。覆盖含目录页修复的开发包后，使用原 WebDAV 配置和原选中目录点「完成」，收到「来源已连接」并返回相框列表，仍显示 73 张照片。首次零选择与索引失败用测试夹具验证。
 - iOS 构建及静态分析通过，模拟器定向 8 项通过，含 SMB 与 WebDAV 适配器。Android Debug 构建、lint 与单测通过。Android 真机和实际 SMB 服务未实测。`make check` 仍命中既有设计资源摘要过期项。
 
-- iOS 1.4.21（82）已归档并导出签名 IPA，深度验签通过。包在 `.build/store-1.4.21/PhotoPilot.ipa`，更新说明在 `store/appstore/review/Store1421Update.md`。同日 12:37 Xcode 确认上传成功，Apple 已开始处理构建。MediaPipeTasksCommon、MediaPipeTasksRetrieval 和 ONNX Runtime 缺少 dSYM。未送审，由用户提交。
+- iOS 1.4.21（82）已归档并导出签名 IPA，深度验签通过。包在 `.build/store-1.4.21/PhotoPilot.ipa`，更新说明在 `store/appstore/review/Store1421Update.md`。同日 12:37 Xcode 确认上传成功，Apple 已开始处理构建。MediaPipeTasksCommon、MediaPipeTasksRetrieval 和 ONNX Runtime 缺少 dSYM。用户随后确认已提交审核。
 
+- 按用户授权清理本轮可重建的项目构建目录及已发布的本地 APK，清理前占用约 3.52 GiB；送审 IPA、归档和签名文件均已核对保留。
 - Android 1.4.29（90）正式构建、lint 和单测通过，签名指纹与上一版一致。GitHub 版本为 `v1.4.29`，发布资产为签名 APK 和 SHA-256 校验表。
 
 ## 2026-12-02 iOS 空播放页恢复入口

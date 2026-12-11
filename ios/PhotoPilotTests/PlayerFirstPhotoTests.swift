@@ -9,7 +9,12 @@ private actor PlayerFirstPhotoSource: RemoteReadableSource {
     let pixels = RemoteIndexFixture.pixels
     let photoCount: Int
 
-    init(photoCount: Int = 1) { self.photoCount = photoCount }
+    let timeoutFirst: Bool
+
+    init(photoCount: Int = 1, timeoutFirst: Bool = false) {
+        self.photoCount = photoCount
+        self.timeoutFirst = timeoutFirst
+    }
 
     func enumerateAssets(cursor: String?) async throws -> SourceAssetPage {
         let photos = (0..<photoCount).map {
@@ -20,10 +25,12 @@ private actor PlayerFirstPhotoSource: RemoteReadableSource {
 
     func downloadRemote(remoteID: String, to destination: URL, maximumBytes: Int64) async throws {
         downloads += 1
+        let shouldTimeOut = timeoutFirst && downloads == 1
         for _ in 0..<500 where !released {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         try Task.checkCancellation()
+        if shouldTimeOut { throw NasTransportError.timeout }
         guard released else { throw RemoteMediaError.unavailable }
         guard maximumBytes >= pixels.count else { throw RemoteMediaError.tooLarge }
         try pixels.write(to: destination)
@@ -35,11 +42,11 @@ private actor PlayerFirstPhotoSource: RemoteReadableSource {
 
 @MainActor
 final class PlayerFirstPhotoTests: XCTestCase {
-    private func prepare(preview: Bool, photoCount: Int = 1) async throws -> (PlayerViewController, PlayerFirstPhotoSource, PersistenceController, String) {
+    private func prepare(preview: Bool, photoCount: Int = 1, timeoutFirst: Bool = false) async throws -> (PlayerViewController, PlayerFirstPhotoSource, PersistenceController, String) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let controller = PersistenceController(storeURL: root.appendingPathComponent("library.db"))
         let sourceID = try SourceRepository(container: controller.container).ensureWebdavSource(endpointKey: "webdav://nas.invalid:443/photos", displayName: "Test NAS", recursive: true, directories: [""])
-        let source = PlayerFirstPhotoSource(photoCount: photoCount)
+        let source = PlayerFirstPhotoSource(photoCount: photoCount, timeoutFirst: timeoutFirst)
         let media = RemoteMediaService(controller: controller, cacheRoot: root.appendingPathComponent("cache"), adapterFactory: { _ in source })
         _ = try await media.index(sourceID: sourceID)
         let records = try await media.repository.records(sourceID: sourceID)
@@ -85,6 +92,19 @@ final class PlayerFirstPhotoTests: XCTestCase {
         XCTAssertNotNil(imageView.image)
         XCTAssertFalse(imageView.image === preview)
         XCTAssertFalse(try XCTUnwrap(indicator(in: player.view)).isAnimating)
+    }
+
+    func testSuccessfulPhotoClearsPreviousTimeoutNotice() async throws {
+        let (player, source, _, _) = try await prepare(preview: false, photoCount: 3, timeoutFirst: true)
+        defer { PlayerViewController.dismissActiveIfAny() }
+        await source.release()
+        for _ in 0..<200 where player.controllerState == PlaybackController.preparing {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(player.controllerState, PlaybackController.holding)
+        let notice = try XCTUnwrap(value("noticeLabel", in: player, as: UILabel.self))
+        XCTAssertTrue(notice.isHidden)
+        XCTAssertNotEqual(notice.text, NasTransportError.timeout.localizedDescription)
     }
 
     func testPlaybackPrefetchesThreeUpcomingPhotosAfterFirstPhotoIsReady() async throws {

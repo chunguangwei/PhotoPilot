@@ -744,7 +744,6 @@ final class PlayerViewController: UIViewController {
                 }
                 guard await environment.remoteMedia.authorized(runtimeID: assetID, mode: settings.mediaStorageMode), !Task.isCancelled else { return nil }
                 relPaths[assetID] = assetID
-                noticeLabel.isHidden = true
                 return image
             } catch {
                 guard !Task.isCancelled else { return nil }
@@ -983,7 +982,9 @@ final class PlayerViewController: UIViewController {
     }
 
     private func show(image: UIImage, assetID: String, animated: Bool, direction: Int = 1) {
-        noticeLabel.isHidden = true
+        skippedAny = false
+        noticeLabel.text = holidayNoticeText ?? L10n.string("player.decode_failed_notice")
+        noticeLabel.isHidden = holidayNoticeText == nil
         let generation = imageGeneration
         let reduced = UIAccessibility.isReduceMotionEnabled
         let duration = animated && !reduced && settings.transition != PlaybackTiming.transitionNone
