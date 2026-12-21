@@ -19,6 +19,8 @@
 
 - 发布结果：Android 1.4.30（91）于 2026-12-21 发布到 GitHub Latest Release（`v1.4.30`，构建提交 `0df6f353`）；远端 APK 和 SHA256SUMS 资产均已核验。iOS 1.4.23（84）同日 12:33 Xcode 返回 `Upload succeeded`、`EXPORT SUCCEEDED`，Apple 已开始处理构建；MediaPipeTasksCommon、MediaPipeTasksRetrieval、onnxruntime 的第三方 dSYM 缺失警告与既往上传一致。正式审核由用户提交。最终 Duo 外屏及半折叠播放截图 `duo-final-cover-controls.png`、`duo-final-controls-inner.png` 的日期、时钟与操作栏无重叠。
 
+- 发布后 iPhone 13 真机复测：使用最终归档中的同版本开发签名 App 覆盖安装，设备确认 1.4.23（84），原应用数据库和相框来源保留，用户启动原有 NAS 相框。2 分钟 Instruments 118 条记录，内存物理占用中位 38.6 MiB、峰值 113.8 MiB、结束 38.4 MiB，热状态 Nominal；采样及前后日志得到至少 18 条 HTTP 200、无超时或崩溃，同一进程持续运行。系统 Metal 缓存出现 MDB_MAP_FULL 警告，未观察到进程退出或持续内存增长。USB 截图服务及 iPhone 镜像不可用，未能直接观察真机 UI；本轮证据为设备安装记录、用户启动播放确认及运行日志。采样文件 `.build/ui-glass-qa/iphone13-1423-final.trace`。
+
 ## 下一轮 UI／交互改版准备（源码基线 eefd28d）
 
 - 已核对本地 HEAD 与 `origin/main` 一致，iOS 1.4.22（83）、Android 1.4.29（90）。本轮为设计准备，尚未修改原生 UI 或执行设备验收。
