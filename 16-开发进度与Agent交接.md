@@ -23,6 +23,8 @@
 
 - 2026-12-21，用户授权协助正式提审；App Store Connect 创建 1.4.23、关联构建 84，保存英文、简体、繁体更新说明及 ReviewPhotos.zip 审核附件。按既有 SMB 加密实现及已确认分发范围完成出口合规问卷（额外标准算法、法国不分发），审核 NAS 两端口可连通。提交确认显示已提交 1 个项目，App 列表明确显示 PhotoPilot 1.4.23 正在等待审核，保持审核通过后自动发布设置。
 
+- 用户授权发布后清理双端构建产物：删除 PhotoPilot 专属 DerivedData、`.build/ios*` 构建目录、Android app/build 与项目级 Gradle/Kotlin 缓存、历史 IPA 副本及未送审的 1.4.23 重复归档、冗余 XCTest 结果，共约 7.71 GiB。保留 Android v1.4.30 签名 APK 与校验表、最新 1.4.23 IPA/导出信息、所有已送审归档、最终测试记录与双端签名文件；最新包 SHA-256 复核一致，iOS 签名证书仍有效。共享 Gradle 缓存和已恢复的 Duo runtime、模拟器测试环境保留。
+
 ## 下一轮 UI／交互改版准备（源码基线 eefd28d）
 
 - 已核对本地 HEAD 与 `origin/main` 一致，iOS 1.4.22（83）、Android 1.4.29（90）。本轮为设计准备，尚未修改原生 UI 或执行设备验收。
