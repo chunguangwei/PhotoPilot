@@ -76,6 +76,47 @@ class PlayerMoreMenuWorkflowTest {
         }
     }
 
+    @Test fun bottomClockReturnsToScreenEdgeWhenControlsHide() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_PhotoPilot)
+            val density = context.resources.displayMetrics.density
+            for (position in listOf("bottom_leading", "bottom_center", "bottom_trailing")) {
+                val frame = FrameEntity("clock-fixture", "Clock fixture", null,
+                    """{"clock":{"enabled":true,"position":"$position"},"date":{"enabled":true}}""",
+                    0, FrameOrderMode.CAPTURED_ASC, 0, 1, 1)
+                val player = PlayerView(context, frame)
+                val overlayField = PlayerView::class.java.getDeclaredField("overlayColumn").apply { isAccessible = true }
+                val overlay = overlayField.get(player) as View
+                val controls = descendants(player).filterIsInstance<HorizontalScrollView>().single()
+                for ((widthDp, heightDp) in listOf(320 to 568, 568 to 320, 390 to 844, 834 to 1194)) {
+                    val width = (widthDp * density).toInt()
+                    val height = (heightDp * density).toInt()
+                    val compact = minOf(widthDp, heightDp) < 600
+                    val horizontal = context.resources.getDimensionPixelSize(
+                        if (compact) R.dimen.pp_content_inset_compact else R.dimen.pp_content_inset)
+                    val vertical = context.resources.getDimensionPixelSize(
+                        if (compact) R.dimen.pp_space_16 else R.dimen.pp_space_24)
+                    fun layout() {
+                        player.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                        player.layout(0, 0, width, height)
+                    }
+                    controls.visibility = View.VISIBLE
+                    layout()
+                    assertTrue(overlay.bottom <= controls.top)
+                    controls.visibility = View.GONE
+                    layout()
+                    assertEquals(height - vertical, overlay.bottom)
+                    when (position) {
+                        "bottom_leading" -> assertEquals(horizontal, overlay.left)
+                        "bottom_trailing" -> assertEquals(width - horizontal, overlay.right)
+                        else -> assertTrue(kotlin.math.abs(width / 2 - (overlay.left + overlay.right) / 2) <= 1)
+                    }
+                }
+            }
+        }
+    }
+
     private fun verify(activity: MainActivity, widthDp: Int, landscape: Boolean, language: String, font: Float) {
         lateinit var player: PlayerView
         lateinit var labels: List<String>

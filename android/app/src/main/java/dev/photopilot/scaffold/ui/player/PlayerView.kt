@@ -184,6 +184,7 @@ class PlayerView(
         }
         clockLine = overlayText(R.dimen.pp_text_clock).apply {
             typeface = android.graphics.Typeface.MONOSPACE
+            setSingleLine(true)
             visibility = if (settings.clockEnabled) View.VISIBLE else View.GONE
         }
         dateLine = overlayText(R.dimen.pp_text_meta).apply {
@@ -782,7 +783,32 @@ class PlayerView(
         val pane = foldSafePane
         val left = pane?.left ?: 0
         val right = if (pane == null) 0 else (width - pane.right).coerceAtLeast(0)
-        val inset = resources.getDimensionPixelSize(R.dimen.pp_content_inset)
+        val res = resources
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        val paneWidth = pane?.width() ?: width
+        val shortSide = minOf(paneWidth, height) / res.displayMetrics.density
+        val inset = res.getDimensionPixelSize(
+            if (shortSide < 600) R.dimen.pp_content_inset_compact else R.dimen.pp_content_inset
+        )
+        val vertical = res.getDimensionPixelSize(
+            if (shortSide < 600) R.dimen.pp_space_16 else R.dimen.pp_space_24
+        )
+        val baseSize = (shortSide * 0.12f).coerceIn(32f, 72f)
+        val maxSize = (shortSide * 0.18f).coerceIn(baseSize, 88f)
+        val scaledSize = (baseSize * res.getDimension(R.dimen.pp_text_clock) / (64f * res.displayMetrics.density))
+            .coerceAtMost(maxSize) * res.displayMetrics.density
+        val clockPaint = android.text.TextPaint(clockLine.paint).apply { textSize = scaledSize }
+        val textWidth = clockPaint.measureText(clockLine.text.toString())
+        val availableWidth = (paneWidth - 2 * inset).coerceAtLeast(1)
+        val fittingSize = if (textWidth > availableWidth) scaledSize * availableWidth / textWidth else scaledSize
+        if (clockLine.textSize != fittingSize) clockLine.setTextSize(TypedValue.COMPLEX_UNIT_PX, fittingSize)
+        val clockParams = overlayColumn.layoutParams as LayoutParams
+        val controlsParams = controlsBar.layoutParams as LayoutParams
+        val controlClearance = controlsParams.bottomMargin + res.getDimensionPixelSize(R.dimen.pp_touch_target) +
+            res.getDimensionPixelSize(R.dimen.pp_space_8)
+        val bottom = clockParams.gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.BOTTOM
+        clockParams.topMargin = if (bottom) 0 else vertical
+        clockParams.bottomMargin = if (!bottom) 0 else if (controlsBar.visibility == View.VISIBLE) controlClearance else vertical
         for (child in listOf(controlsBar, overlayColumn, noticeLine, singlePhotoLine)) {
             val params = child.layoutParams as LayoutParams
             val padding = if (child == overlayColumn) inset else 0
@@ -895,57 +921,16 @@ class PlayerView(
     }
 
     private fun applyClockPosition() {
-        val res = resources
-        val inset = res.getDimensionPixelSize(R.dimen.pp_content_inset)
-        val controlsClearance = res.getDimensionPixelSize(R.dimen.pp_space_48) + inset
         val lp = overlayColumn.layoutParams as LayoutParams
-        when (settings.clockPosition) {
-            FramePlaybackSettings.POSITION_TOP_LEADING -> {
-                lp.gravity = Gravity.TOP or Gravity.START
-                lp.marginStart = inset
-                lp.marginEnd = 0
-                lp.topMargin = inset
-                lp.bottomMargin = 0
-            }
-            FramePlaybackSettings.POSITION_TOP_TRAILING -> {
-                lp.gravity = Gravity.TOP or Gravity.END
-                lp.marginStart = 0
-                lp.marginEnd = inset
-                lp.topMargin = inset
-                lp.bottomMargin = 0
-            }
-            FramePlaybackSettings.POSITION_TOP_CENTER -> {
-                lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                lp.marginStart = 0
-                lp.marginEnd = 0
-                lp.topMargin = inset
-                lp.bottomMargin = 0
-            }
-            FramePlaybackSettings.POSITION_BOTTOM_CENTER -> {
-                lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                lp.marginStart = 0
-                lp.marginEnd = 0
-                lp.topMargin = 0
-                lp.bottomMargin = controlsClearance
-            }
-            FramePlaybackSettings.POSITION_BOTTOM_TRAILING -> {
-                lp.gravity = Gravity.BOTTOM or Gravity.END
-                lp.marginStart = 0
-                lp.marginEnd = inset
-                lp.topMargin = 0
-                lp.bottomMargin = controlsClearance
-            }
-            else -> {
-                lp.gravity = Gravity.BOTTOM or Gravity.START
-                lp.marginStart = inset
-                lp.marginEnd = 0
-                lp.topMargin = 0
-                lp.bottomMargin = controlsClearance
-            }
+        lp.gravity = when (settings.clockPosition) {
+            FramePlaybackSettings.POSITION_TOP_LEADING -> Gravity.TOP or Gravity.START
+            FramePlaybackSettings.POSITION_TOP_CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            FramePlaybackSettings.POSITION_TOP_TRAILING -> Gravity.TOP or Gravity.END
+            FramePlaybackSettings.POSITION_BOTTOM_CENTER -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            FramePlaybackSettings.POSITION_BOTTOM_TRAILING -> Gravity.BOTTOM or Gravity.END
+            else -> Gravity.BOTTOM or Gravity.START
         }
         overlayColumn.setHorizontalGravity(lp.gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK)
-        lp.marginStart = inset
-        lp.marginEnd = inset
         overlayColumn.layoutParams = lp
     }
 

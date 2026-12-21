@@ -737,23 +737,55 @@ final class PhotoPilotUIReviewTests: XCTestCase {
         }
     }
 
-    func testPlayerBottomClockDoesNotOverlapControlsOnCompactScreen() async throws {
+    func testPlayerBottomClockDoesNotOverlapControlsAndReturnsToEdge() async throws {
         let environment = makeEnvironment()
         let frameID = try await environment.frameManager.createFrame(name: "Clock clearance")
         let controller = PlayerViewController(environment: environment, frameID: frameID)
         controller.loadViewIfNeeded()
+        controller.controllerState = PlaybackController.paused
         defer { controller.viewDidDisappear(false) }
         let values = Mirror(reflecting: controller).children
         let clock = try XCTUnwrap(values.first { $0.label == "clockStack" }?.value as? UIStackView)
         let controls = try XCTUnwrap(values.first { $0.label == "controlsCapsule" }?.value as? UIView)
-        clock.isHidden = false
-        controls.isHidden = false
-        for size in [CGSize(width: 320, height: 568), CGSize(width: 568, height: 320)] {
-            controller.view.frame = CGRect(origin: .zero, size: size)
-            controller.view.setNeedsLayout()
-            controller.view.layoutIfNeeded()
-            XCTAssertGreaterThan(controls.bounds.height, 0)
-            XCTAssertLessThanOrEqual(clock.frame.maxY, controls.frame.minY)
+        let label = try XCTUnwrap(values.first { $0.label == "clockLabel" }?.value as? UILabel)
+        for position in ["bottom_leading", "bottom_center", "bottom_trailing"] {
+            try await environment.frameManager.updateSettingsJSON(
+                frameID: frameID,
+                settingsJSON: "{\"clock\":{\"enabled\":true,\"position\":\"\(position)\"},\"date\":{\"enabled\":true}}"
+            )
+            controller.reloadPlaybackSettingsFromStore()
+            let task = try XCTUnwrap(Mirror(reflecting: controller).children.first { $0.label == "settingsReloadTask" }?.value as? Task<Void, Never>)
+            await task.value
+            for size in [CGSize(width: 320, height: 568), CGSize(width: 568, height: 320),
+                         CGSize(width: 390, height: 844), CGSize(width: 834, height: 1194)] {
+                controller.view.frame = CGRect(origin: .zero, size: size)
+                clock.isHidden = false
+                controls.isHidden = false
+                controls.alpha = 1
+                for _ in 0..<2 {
+                    controller.view.setNeedsLayout()
+                    controller.view.layoutIfNeeded()
+                }
+                XCTAssertGreaterThan(controls.bounds.height, 0)
+                XCTAssertLessThanOrEqual(clock.frame.maxY, controls.frame.minY)
+                _ = controller.perform(NSSelectorFromString("handleTap"))
+                controller.view.layoutIfNeeded()
+                let safe = controller.view.safeAreaLayoutGuide.layoutFrame
+                let compact = min(safe.width, safe.height) < 600
+                let inset: CGFloat = compact ? 16 : 32
+                XCTAssertEqual(clock.frame.maxY, safe.maxY - (compact ? 16 : 24), accuracy: 1)
+                if position.hasSuffix("leading") {
+                    XCTAssertEqual(clock.frame.minX, safe.minX + inset, accuracy: 1)
+                } else if position.hasSuffix("trailing") {
+                    XCTAssertEqual(clock.frame.maxX, safe.maxX - inset, accuracy: 1)
+                } else {
+                    XCTAssertEqual(clock.frame.midX, safe.midX, accuracy: 1)
+                }
+                XCTAssertLessThanOrEqual(label.font.pointSize, max(32, min(safe.width, safe.height) * 0.18))
+                _ = controller.perform(NSSelectorFromString("handleTap"))
+                controller.view.layoutIfNeeded()
+                XCTAssertLessThanOrEqual(clock.frame.maxY, controls.frame.minY)
+            }
         }
     }
 

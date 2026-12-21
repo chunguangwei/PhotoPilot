@@ -306,6 +306,9 @@ final class PlayerViewController: UIViewController {
     private var restWeatherRenderGeneration = 0
     private let clockStack = UIStackView()
     private var clockConstraintsByPosition: [String: [NSLayoutConstraint]] = [:]
+    private var clockTopConstraints: [NSLayoutConstraint] = []
+    private var clockBottomConstraints: [NSLayoutConstraint] = []
+    private var clockWidthConstraint: NSLayoutConstraint?
 
     init(environment: AppEnvironment, frameID: String) {
         self.environment = environment
@@ -353,7 +356,9 @@ final class PlayerViewController: UIViewController {
 
         clockLabel.font = ThemeFont.clock()
         clockLabel.textColor = ThemeColor.textOnPhoto
-        clockLabel.adjustsFontForContentSizeCategory = true
+        clockLabel.adjustsFontForContentSizeCategory = false
+        clockLabel.adjustsFontSizeToFitWidth = true
+        clockLabel.minimumScaleFactor = 0.65
         dateLabel.font = ThemeFont.meta()
         dateLabel.textColor = ThemeColor.textOnPhoto
         dateLabel.adjustsFontForContentSizeCategory = true
@@ -454,8 +459,10 @@ final class PlayerViewController: UIViewController {
         tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
 
+        let clockWidth = clockStack.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -2 * ThemeMetrics.contentInsetCompact)
+        clockWidthConstraint = clockWidth
         NSLayoutConstraint.activate([
-            clockStack.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -2 * ThemeMetrics.contentInset),
+            clockWidth,
             clockStack.widthAnchor.constraint(lessThanOrEqualToConstant: ThemeMetrics.bodyMaxWidth),
             weatherLabel.widthAnchor.constraint(equalTo: clockStack.widthAnchor),
         ])
@@ -1884,9 +1891,9 @@ final class PlayerViewController: UIViewController {
 
     private func buildClockConstraints() {
         let safeArea = view.safeAreaLayoutGuide
-        let inset = ThemeMetrics.contentInset
-        let vertical = ThemeMetrics.space24
-        let bottom = vertical + ThemeMetrics.touchTarget + 3 * ThemeMetrics.space8
+        let inset = ThemeMetrics.contentInsetCompact
+        let vertical = ThemeMetrics.space16
+        let bottom = vertical
         clockConstraintsByPosition = [
             "top_leading": [
                 clockStack.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: inset),
@@ -1913,13 +1920,63 @@ final class PlayerViewController: UIViewController {
                 clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -bottom),
             ],
         ]
+        clockTopConstraints = clockConstraintsByPosition.filter { $0.key.hasPrefix("top") }.map { $0.value[1] }
+        clockBottomConstraints = clockConstraintsByPosition.filter { $0.key.hasPrefix("bottom") }.map { $0.value[1] }
         updateClockPosition()
     }
 
-    private func updateClockPosition() {
-        for (position, constraints) in clockConstraintsByPosition {
-            constraints.forEach { $0.isActive = position == settings.clockPosition }
+    private func updateClockGeometry() {
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        guard safe.width > 0, safe.height > 0 else { return }
+        var pane = safe
+        if #available(iOS 27.1, *) {
+            for region in view.reservedRegions(kind: .division) where region.isActive {
+                let fold = region.frame
+                guard fold.height >= safe.height * 0.5, fold.minX > safe.minX, fold.maxX < safe.maxX else { continue }
+                let left = CGRect(x: safe.minX, y: safe.minY, width: fold.minX - safe.minX, height: safe.height)
+                let right = CGRect(x: fold.maxX, y: safe.minY, width: safe.maxX - fold.maxX, height: safe.height)
+                if settings.clockPosition.hasSuffix("leading"), left.width >= 160 {
+                    pane = left
+                } else if settings.clockPosition.hasSuffix("trailing"), right.width >= 160 {
+                    pane = right
+                } else {
+                    pane = left.width >= right.width ? left : right
+                }
+                break
+            }
         }
+        let shortSide = min(pane.width, pane.height)
+        let inset = shortSide < 600 ? ThemeMetrics.contentInsetCompact : ThemeMetrics.contentInset
+        let vertical = shortSide < 600 ? ThemeMetrics.space16 : ThemeMetrics.space24
+        let widthOffset = pane.width - safe.width - 2 * inset
+        if clockWidthConstraint?.constant != widthOffset { clockWidthConstraint?.constant = widthOffset }
+        for (position, constraints) in clockConstraintsByPosition {
+            let horizontal: CGFloat
+            if position.hasSuffix("leading") {
+                horizontal = pane.minX - safe.minX + inset
+            } else if position.hasSuffix("trailing") {
+                horizontal = pane.maxX - safe.maxX - inset
+            } else {
+                horizontal = pane.midX - safe.midX
+            }
+            if constraints[0].constant != horizontal { constraints[0].constant = horizontal }
+        }
+        let baseSize = min(72, max(32, shortSide * 0.12))
+        let font = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(
+            for: UIFont.monospacedDigitSystemFont(ofSize: baseSize, weight: .medium),
+            maximumPointSize: min(88, max(baseSize, shortSide * 0.18)), compatibleWith: traitCollection
+        )
+        if clockLabel.font != font { clockLabel.font = font }
+        let controlHeight = max(controlsCapsule.bounds.height, ThemeMetrics.touchTarget + 2 * ThemeMetrics.space8)
+        let controlsVisible = !controlsCapsule.isHidden && controlsCapsule.alpha > 0
+        let bottom = controlsVisible ? ThemeMetrics.space24 + controlHeight + ThemeMetrics.space8 : vertical
+        for constraint in clockTopConstraints where constraint.constant != vertical { constraint.constant = vertical }
+        for constraint in clockBottomConstraints where constraint.constant != -bottom { constraint.constant = -bottom }
+    }
+
+    private func updateClockPosition() {
+        NSLayoutConstraint.deactivate(clockConstraintsByPosition.values.flatMap { $0 })
+        NSLayoutConstraint.activate(clockConstraintsByPosition[settings.clockPosition] ?? [])
         if settings.clockPosition.hasSuffix("trailing") {
             clockStack.alignment = .trailing
             clockLabel.textAlignment = .right
@@ -1934,6 +1991,8 @@ final class PlayerViewController: UIViewController {
             dateLabel.textAlignment = .left
         }
         weatherLabel.textAlignment = clockLabel.textAlignment
+        weatherNoteLabel.textAlignment = clockLabel.textAlignment
+        updateClockGeometry()
     }
 
     private func applyBrightness() {
@@ -2063,6 +2122,7 @@ final class PlayerViewController: UIViewController {
             }
         }
         if controlsCenterConstraint?.constant != offset { controlsCenterConstraint?.constant = offset }
+        updateClockGeometry()
         videoLayer?.frame = view.bounds
     }
 
@@ -2268,6 +2328,7 @@ final class PlayerViewController: UIViewController {
         if controlsCapsule.alpha > 0 {
             controlsHideTask?.cancel()
             controlsCapsule.alpha = 0
+            updateClockGeometry()
         } else {
             showControls()
         }
@@ -2275,6 +2336,7 @@ final class PlayerViewController: UIViewController {
 
     private func showControls() {
         controlsCapsule.alpha = 1
+        updateClockGeometry()
         scheduleControlsHide()
     }
 
@@ -2287,6 +2349,8 @@ final class PlayerViewController: UIViewController {
             guard let self, !controlsCapsule.isHidden, controlsCapsule.alpha > 0 else { return }
             UIView.animate(withDuration: RootTransition.crossfadeDuration) {
                 self.controlsCapsule.alpha = 0
+                self.updateClockGeometry()
+                self.view.layoutIfNeeded()
             }
         }
     }
