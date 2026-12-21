@@ -17,6 +17,8 @@
 
 - 最终 iOS 346 项（7 跳过、0 失败），新增窄屏时钟与控制栏避让用例通过；`make ios-build`、`make ios-analyze`、归档及商店签名导出成功。最终 IPA `.build/store-1.4.23-final/PhotoPilot.ipa`（SHA-256 `a53ef345e2403cd8e864338f31e39698b777a2b43a5b9306170f828ede2223e9`），归档 `.build/appstore-submit/PhotoPilot-1.4.23-84-final.xcarchive`，Apple Distribution 证书 66038D01…4FFDC，有效期至 2027-11-11。Android 签名 APK SHA-256 `fd6e94ec4a0b4544b1e55f052e62b60e04b07dbb2d5b4a4a1e9dc09d89669c8e`。商店双语说明见 `store/appstore/review/Store1423Update.md`。
 
+- 发布结果：Android 1.4.30（91）于 2026-12-21 发布到 GitHub Latest Release（`v1.4.30`，构建提交 `0df6f353`）；远端 APK 和 SHA256SUMS 资产均已核验。iOS 1.4.23（84）同日 12:33 Xcode 返回 `Upload succeeded`、`EXPORT SUCCEEDED`，Apple 已开始处理构建；MediaPipeTasksCommon、MediaPipeTasksRetrieval、onnxruntime 的第三方 dSYM 缺失警告与既往上传一致。正式审核由用户提交。最终 Duo 外屏及半折叠播放截图 `duo-final-cover-controls.png`、`duo-final-controls-inner.png` 的日期、时钟与操作栏无重叠。
+
 ## 下一轮 UI／交互改版准备（源码基线 eefd28d）
 
 - 已核对本地 HEAD 与 `origin/main` 一致，iOS 1.4.22（83）、Android 1.4.29（90）。本轮为设计准备，尚未修改原生 UI 或执行设备验收。
