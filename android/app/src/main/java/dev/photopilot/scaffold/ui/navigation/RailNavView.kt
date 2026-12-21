@@ -3,7 +3,9 @@ package dev.photopilot.scaffold.ui.navigation
 import android.content.Context
 import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import dev.photopilot.scaffold.R
+import dev.photopilot.scaffold.ui.widget.glassSurface
 import dev.photopilot.scaffold.ui.MainSection
 
 internal class RailNavView(context: Context) : LinearLayout(context), NavChrome {
@@ -13,11 +15,11 @@ internal class RailNavView(context: Context) : LinearLayout(context), NavChrome 
     private val items: List<NavItemView>
 
     init {
-        orientation = HORIZONTAL
-        setBackgroundColor(context.getColor(R.color.pp_surface_panel))
+        orientation = VERTICAL
+        background = glassSurface(context)
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
         val space8 = resources.getDimensionPixelSize(R.dimen.pp_space_8)
         items = MainSection.entries.map { section ->
@@ -25,18 +27,18 @@ internal class RailNavView(context: Context) : LinearLayout(context), NavChrome 
                 onClick = { onSectionClick(it) }
                 column.addView(
                     this,
-                    LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
                         topMargin = space8
                         bottomMargin = space8
                     },
                 )
             }
         }
-        addView(column, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        addView(
-            separatorView(context),
-            LayoutParams(SEPARATOR_SIZE_PX, LayoutParams.MATCH_PARENT),
-        )
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            addView(column, android.widget.FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     override fun selectSection(section: MainSection) {

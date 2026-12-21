@@ -290,15 +290,16 @@ final class AssetGridViewController: UIViewController, UICollectionViewDataSourc
 
     private func updateColumns() {
         guard let grid = collectionView, grid.bounds.width > 0 else { return }
+        let available = grid.bounds.width - grid.adjustedContentInset.left - grid.adjustedContentInset.right
+        guard available > 0 else { return }
         let cellMin: CGFloat
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
             cellMin = ThemeMetrics.gridCellMax
-        } else if traitCollection.horizontalSizeClass == .compact {
+        } else if available < 600 {
             cellMin = ThemeMetrics.gridCellMinCompact
         } else {
             cellMin = ThemeMetrics.gridCellMin
         }
-        let available = grid.bounds.width - grid.contentInset.left - grid.contentInset.right
         let gap = ThemeMetrics.gridGap
         let count = max(1, Int((available + gap) / (cellMin + gap)))
         guard count != columns || available != lastLayoutWidth else { return }

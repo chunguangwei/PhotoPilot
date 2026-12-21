@@ -21,6 +21,11 @@ final class SourcesListViewController: UIViewController, UIDocumentPickerDelegat
         fatalError("init(coder:) is not supported")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = ThemeColor.canvas
@@ -109,8 +114,8 @@ final class SourcesListViewController: UIViewController, UIDocumentPickerDelegat
         fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             contentStack.topAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.topAnchor,
@@ -741,9 +746,20 @@ final class SourcesListViewController: UIViewController, UIDocumentPickerDelegat
             guard let self else { return }
             do {
                 if !managementOnly, onboarding {
-                    try? environment.settings.setOnboardingCompleted(true)
-                    if let window = view.window {
-                        RootTransition.setRoot(MainContainerViewController(environment: environment), in: window)
+                    let editor = FrameEditViewController(
+                        environment: environment,
+                        frameID: nil,
+                        routeToMainAfterSave: true,
+                        sourceIDs: Set(sourceIDs),
+                        initialSelection: initialSelection
+                    )
+                    if let navigationController {
+                        navigationController.popToViewController(self, animated: false)
+                        show(editor)
+                    } else if presentedViewController != nil {
+                        dismiss(animated: true) { [weak self] in self?.show(editor) }
+                    } else {
+                        show(editor)
                     }
                     return
                 }

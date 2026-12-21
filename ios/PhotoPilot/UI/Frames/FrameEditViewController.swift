@@ -63,6 +63,11 @@ final class FrameEditViewController: UIViewController, UITextFieldDelegate, UITa
         fatalError("init(coder:) is not supported")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         enableEdgeSwipeBack { [weak self] in self?.handleBack() }
@@ -249,8 +254,8 @@ final class FrameEditViewController: UIViewController, UITextFieldDelegate, UITa
         ])
 
         gridEdgeConstraints = [
-            photosContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            photosContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            photosContainer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            photosContainer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
         ]
         gridColumnConstraints = [
             photosContainer.leadingAnchor.constraint(equalTo: header.leadingAnchor),

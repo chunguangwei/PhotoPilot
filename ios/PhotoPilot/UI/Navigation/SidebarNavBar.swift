@@ -8,7 +8,9 @@ final class SidebarNavBar: UIView, NavChromeBar {
     init(items: [NavItem]) {
         buttons = items.map { NavItemButton(item: $0, style: .sidebar) }
         super.init(frame: .zero)
-        backgroundColor = ThemeColor.panel
+        GlassSurfaceView.install(in: self)
+        layer.cornerRadius = 24
+        layer.cornerCurve = .continuous
 
         let brandLabel = UILabel()
         brandLabel.text = L10n.string("brand.name")

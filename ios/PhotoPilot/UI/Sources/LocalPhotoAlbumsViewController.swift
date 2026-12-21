@@ -15,6 +15,11 @@ final class LocalPhotoAlbumsViewController: UITableViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         title = AIText.value("Choose albums", "选择相册")

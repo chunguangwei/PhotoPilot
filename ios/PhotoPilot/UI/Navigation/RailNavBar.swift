@@ -8,7 +8,9 @@ final class RailNavBar: UIView, NavChromeBar {
     init(items: [NavItem]) {
         buttons = items.map { NavItemButton(item: $0, style: .rail) }
         super.init(frame: .zero)
-        backgroundColor = ThemeColor.panel
+        GlassSurfaceView.install(in: self)
+        layer.cornerRadius = 24
+        layer.cornerCurve = .continuous
 
         let stack = UIStackView(arrangedSubviews: buttons)
         stack.axis = .vertical

@@ -38,6 +38,11 @@ final class NasFolderPickerViewController: UIViewController, UITableViewDataSour
         fatalError("init(coder:) is not supported")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = ThemeColor.canvas

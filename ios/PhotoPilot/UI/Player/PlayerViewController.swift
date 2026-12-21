@@ -272,6 +272,7 @@ final class PlayerViewController: UIViewController {
     private let frontImageView = UIImageView()
     private let backImageView = UIImageView()
     private let controlsCapsule = UIView()
+    private var controlsCenterConstraint: NSLayoutConstraint?
     private let previousButton = UIButton(type: .system)
     private let pauseButton = UIButton(type: .system)
     private let nextButton = UIButton(type: .system)
@@ -1885,6 +1886,7 @@ final class PlayerViewController: UIViewController {
         let safeArea = view.safeAreaLayoutGuide
         let inset = ThemeMetrics.contentInset
         let vertical = ThemeMetrics.space24
+        let bottom = vertical + ThemeMetrics.touchTarget + 3 * ThemeMetrics.space8
         clockConstraintsByPosition = [
             "top_leading": [
                 clockStack.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: inset),
@@ -1900,15 +1902,15 @@ final class PlayerViewController: UIViewController {
             ],
             "bottom_leading": [
                 clockStack.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor, constant: inset),
-                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -vertical),
+                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -bottom),
             ],
             "bottom_center": [
                 clockStack.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
-                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -vertical),
+                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -bottom),
             ],
             "bottom_trailing": [
                 clockStack.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -inset),
-                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -vertical),
+                clockStack.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -bottom),
             ],
         ]
         updateClockPosition()
@@ -1991,11 +1993,11 @@ final class PlayerViewController: UIViewController {
             previousButton, pauseButton, nextButton, moreButton, exitButton,
         ])
         stack.axis = .horizontal
-        stack.spacing = ThemeMetrics.space16
+        stack.spacing = ThemeMetrics.space4
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        controlsCapsule.backgroundColor = ThemeColor.photoControl
-        controlsCapsule.alpha = ThemeMetrics.controlOpacity
+        GlassSurfaceView.install(in: controlsCapsule, onPhoto: true)
+        controlsCapsule.alpha = 1
         controlsCapsule.translatesAutoresizingMaskIntoConstraints = false
         controlsCapsule.addSubview(stack)
         if UIAccessibility.isReduceTransparencyEnabled {
@@ -2003,6 +2005,8 @@ final class PlayerViewController: UIViewController {
         }
         view.addSubview(controlsCapsule)
         controlsCapsule.accessibilityLabel = L10n.string("a11y.player_controls")
+        let center = controlsCapsule.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor)
+        controlsCenterConstraint = center
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: controlsCapsule.topAnchor, constant: ThemeMetrics.space8),
@@ -2018,7 +2022,9 @@ final class PlayerViewController: UIViewController {
                 equalTo: controlsCapsule.trailingAnchor,
                 constant: -ThemeMetrics.space16
             ),
-            controlsCapsule.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            center,
+            controlsCapsule.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 4),
+            controlsCapsule.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -4),
             controlsCapsule.bottomAnchor.constraint(
                 equalTo: view.safeAreaLayoutGuide.bottomAnchor,
                 constant: -ThemeMetrics.space24
@@ -2041,6 +2047,22 @@ final class PlayerViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         controlsCapsule.layer.cornerRadius = controlsCapsule.bounds.height / 2
+        let safe = view.safeAreaLayoutGuide.layoutFrame
+        var offset: CGFloat = 0
+        if #available(iOS 27.1, *) {
+            for region in view.reservedRegions(kind: .division) where region.isActive {
+                let fold = region.frame
+                guard fold.height >= safe.height * 0.5, fold.minX > safe.minX, fold.maxX < safe.maxX else { continue }
+                let leading = fold.minX - safe.minX
+                let trailing = safe.maxX - fold.maxX
+                if max(leading, trailing) >= controlsCapsule.bounds.width + 8 {
+                    let center = leading >= trailing ? safe.minX + leading / 2 : fold.maxX + trailing / 2
+                    offset = center - safe.midX
+                }
+                break
+            }
+        }
+        if controlsCenterConstraint?.constant != offset { controlsCenterConstraint?.constant = offset }
         videoLayer?.frame = view.bounds
     }
 
@@ -2252,9 +2274,7 @@ final class PlayerViewController: UIViewController {
     }
 
     private func showControls() {
-        controlsCapsule.alpha = UIAccessibility.isReduceTransparencyEnabled
-            ? 1
-            : ThemeMetrics.controlOpacity
+        controlsCapsule.alpha = 1
         scheduleControlsHide()
     }
 

@@ -67,6 +67,11 @@ final class AIFrameViewController: UITableViewController, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         title = frameID == nil ? AIText.value("Create AI frames", "AI 创建相框") : AIText.value("AI frame settings", "AI 相框设置")

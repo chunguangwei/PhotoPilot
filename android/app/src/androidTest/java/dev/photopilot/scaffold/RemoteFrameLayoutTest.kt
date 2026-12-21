@@ -64,21 +64,19 @@ class RemoteFrameLayoutTest {
                     assertEquals(Configuration.UI_MODE_NIGHT_YES, view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
                     assertEquals(view.context.getColor(R.color.pp_surface_canvas), (view.background as android.graphics.drawable.ColorDrawable).color)
                 }
-                val photoChecks = descendants(view).filterIsInstance<android.widget.CheckBox>().filter { it.text.startsWith("Photo ") }
-                assertEquals(4, photoChecks.size)
+                val photoCells = descendants(view).filterIsInstance<android.widget.FrameLayout>().filter {
+                    it.contentDescription?.toString()?.startsWith("Photo ") == true
+                }
+                assertEquals(4, photoCells.size)
                 assertTrue(descendants(view).filterIsInstance<android.widget.TextView>().filter {
                     it.text.toString() in setOf("Previous", "Next", "上一页", "下一页")
                 }.none { it.isShown })
-                photoChecks.forEach { check ->
-                    assertEquals("Photo rows keep a single readable line at large font", 1, check.maxLines)
-                    assertEquals(android.text.TextUtils.TruncateAt.END, check.ellipsize)
-                    assertEquals(check.text.toString(), check.contentDescription.toString())
-                    if (variant.contains("dark")) {
-                        val foreground = android.graphics.Color.luminance(check.currentTextColor)
-                        val background = android.graphics.Color.luminance(view.context.getColor(R.color.pp_surface_canvas))
-                        assertTrue("Dark checkbox text must retain accessible contrast", (maxOf(foreground, background) + 0.05) / (minOf(foreground, background) + 0.05) >= 4.5)
-                    }
-                    assertTrue(check.minimumHeight >= (48 * view.resources.displayMetrics.density).toInt())
+                photoCells.forEach { cell ->
+                    assertTrue("Photo selection remains accessible", cell.isClickable)
+                    val preview = descendants(cell).filterIsInstance<android.widget.ImageButton>().single()
+                    val minimum = (48 * view.resources.displayMetrics.density).toInt()
+                    assertTrue(preview.layoutParams.width >= minimum)
+                    assertTrue(preview.layoutParams.height >= minimum)
                 }
                 assertEquals(2, org.json.JSONArray(view.draftState().getValue("selected")).length())
             }
@@ -109,7 +107,10 @@ class RemoteFrameLayoutTest {
             val cleared = java.util.concurrent.CountDownLatch(1)
             instrumentation.runOnMainSync {
                 view.onSaved = { cleared.countDown() }
-                descendants(view).filterIsInstance<android.widget.CheckBox>().filter { it.text.startsWith("Photo ") }.forEach { it.isChecked = false }
+                descendants(view).filterIsInstance<android.widget.FrameLayout>().filter {
+                    val description = it.contentDescription?.toString().orEmpty()
+                    description.startsWith("Photo ") && (description.endsWith("，selected") || description.endsWith("，已选"))
+                }.forEach { it.performClick() }
                 val save = descendants(view).filterIsInstance<android.widget.TextView>().single { it.text.toString() == if (language == "zh") "保存相框" else "Save frame" }
                 assertTrue("Existing frames must allow saving an empty selection", save.isEnabled)
                 save.performClick()

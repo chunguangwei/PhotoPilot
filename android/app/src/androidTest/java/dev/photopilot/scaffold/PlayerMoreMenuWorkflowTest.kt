@@ -10,6 +10,8 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageButton
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.photopilot.scaffold.data.db.FrameEntity
 import dev.photopilot.scaffold.data.db.FrameOrderMode
@@ -52,6 +54,28 @@ class PlayerMoreMenuWorkflowTest {
         }
     }
 
+    @Test fun foldKeepsPhotoFullWidthAndControlsInSafePane() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_PhotoPilot)
+            val frame = FrameEntity("fold-player-fixture", "Fold fixture", null, "{}", 0, FrameOrderMode.CAPTURED_ASC, 0, 1, 1)
+            val player = PlayerView(context, frame)
+            val width = (840 * context.resources.displayMetrics.density).toInt()
+            val height = (820 * context.resources.displayMetrics.density).toInt()
+            val controls = descendants(player).filterIsInstance<HorizontalScrollView>().single()
+            val background = player.getChildAt(0) as ImageView
+            player.performClick()
+            for (pane in listOf(Rect(0, 0, width / 2, height), Rect(width / 2, 0, width, height), null)) {
+                player.setFoldSafePane(pane)
+                player.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                player.layout(0, 0, width, height)
+                val expected = pane ?: Rect(0, 0, width, height)
+                assertEquals(width, background.width)
+                assertTrue("Controls must stay in $expected", controls.left >= expected.left && controls.right <= expected.right)
+                assertTrue(kotlin.math.abs(expected.centerX() - (controls.left + controls.right) / 2) <= 1)
+            }
+        }
+    }
+
     private fun verify(activity: MainActivity, widthDp: Int, landscape: Boolean, language: String, font: Float) {
         lateinit var player: PlayerView
         lateinit var labels: List<String>
@@ -86,8 +110,7 @@ class PlayerMoreMenuWorkflowTest {
         instrumentation.waitForIdleSync()
         SystemClock.sleep(150)
         openMore(player, menuTitle)
-        val title = awaitNode { instrumentation.uiAutomation.rootInActiveWindow
-            ?.findAccessibilityNodeInfosByViewId("android:id/alertTitle")?.firstOrNull { it.text?.toString() == menuTitle } }
+        val title = awaitNode { textNode(menuTitle) }
         assertNotNull("More actions must use an anchor-independent dialog", title)
         val screenshot = instrumentation.uiAutomation.takeScreenshot()
         val screen = screenshot?.let { Rect(0, 0, it.width, it.height) }

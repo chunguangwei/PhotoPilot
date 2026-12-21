@@ -51,7 +51,7 @@ class AIFrameView(
     private val status = TextView(context).apply {
         textSize = 14f
         setTextColor(context.getColor(dev.photopilot.scaffold.R.color.pp_text_secondary))
-        maxLines = 2
+        maxLines = 4
         ellipsize = android.text.TextUtils.TruncateAt.END
         visibility = View.GONE
         addTextChangedListener(object : TextWatcher {
@@ -106,15 +106,18 @@ class AIFrameView(
         addView(contentScroll, LayoutParams(-1, 0, 1f))
         label(words("选择照片", "Choose photos"), true)
         label(words("直接使用本机原照片或 NAS，照片仅在此设备上分类。", "Choose device photos or NAS folders. Classification stays on this device."))
-        val sourceActions = LinearLayout(context)
+        val sourceActions = LinearLayout(context).apply {
+            orientation = if (resources.configuration.screenWidthDp < 360 || resources.configuration.fontScale >= 1.3f) VERTICAL else HORIZONTAL
+        }
+        fun sourceActionParams() = if (sourceActions.orientation == VERTICAL) LayoutParams(-1, -2) else LayoutParams(0, -2, 1f)
         sourceActions.addView(dev.photopilot.scaffold.ui.widget.secondaryButton(context, dev.photopilot.scaffold.R.string.source_local_photos_title).apply {
             text = words("照片库", "Photo Library")
             setOnClickListener { onLocalPhotos?.invoke() }
-        }, LayoutParams(0, -2, 1f))
+        }, sourceActionParams())
         sourceActions.addView(dev.photopilot.scaffold.ui.widget.secondaryButton(context, dev.photopilot.scaffold.R.string.source_local_files_choose_folder).apply {
             text = words("本机目录", "Device folder")
             setOnClickListener { onLocalFolder?.invoke() }
-        }, LayoutParams(0, -2, 1f))
+        }, sourceActionParams())
         column.addView(sourceActions)
         button(words("选择照片文件", "Choose photo files")) { onLocalFiles?.invoke() }
         folderSummary.textSize = 15f
@@ -181,7 +184,7 @@ class AIFrameView(
                 onChanged()
             }
         }
-        if (existingFrame != null) button(words("保存设置（不扫描）", "Save settings without scanning"), primary = true) { saveSettings() }
+        if (existingFrame != null) button(words("保存设置（不扫描）", "Save settings without scanning")) { saveSettings() }
         startButton = button(words("扫描并预览", "Scan and preview"), primary = true) { previewAndShow() }
         column.removeView(startButton)
         footer.addView(processing, LayoutParams(-1, dp(6)))
@@ -272,6 +275,16 @@ class AIFrameView(
             refreshProgress()
         }
     }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val maxBody = resources.getDimensionPixelSize(dev.photopilot.scaffold.R.dimen.pp_body_max_width)
+        val horizontal = maxOf(dp(16), (width - maxBody) / 2)
+        for (panel in listOf(column, footer)) {
+            if (panel.paddingLeft != horizontal) panel.setPadding(horizontal, panel.paddingTop, horizontal, panel.paddingBottom)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private fun dp(value: Int) = (resources.displayMetrics.density * value).toInt()
 
     fun reloadCollections(addedSourceId: String? = null) {

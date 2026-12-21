@@ -108,6 +108,15 @@ class SettingsView(context: Context, private val showTitle: Boolean = true) : Sc
         )
     }
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val inset = resources.getDimensionPixelSize(R.dimen.pp_content_inset_compact)
+        val maxBody = resources.getDimensionPixelSize(R.dimen.pp_body_max_width)
+        val horizontal = maxOf(inset, (width - maxBody) / 2)
+        if (column.paddingLeft != horizontal) column.setPadding(horizontal, column.paddingTop, horizontal, column.paddingBottom)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     fun render(model: Model) {
         val res = resources
         column.removeAllViews()

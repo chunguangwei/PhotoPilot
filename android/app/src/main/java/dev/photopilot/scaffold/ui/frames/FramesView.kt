@@ -137,7 +137,7 @@ class FramesView(
             addText(contentColumn, R.string.frames_empty_title, R.dimen.pp_text_heading, R.color.pp_text_primary, R.dimen.pp_space_24)
             addText(contentColumn, R.string.frames_empty_body, R.dimen.pp_text_body, R.color.pp_text_secondary, R.dimen.pp_space_8)
         }
-        if (ready && libraryEmpty) {
+        if (ready && libraryEmpty && cards.isNotEmpty()) {
             addText(contentColumn, R.string.frames_curate_hint_title, R.dimen.pp_text_body, R.color.pp_text_primary, R.dimen.pp_space_24)
             addText(contentColumn, R.string.frames_curate_hint_body, R.dimen.pp_text_body, R.color.pp_text_secondary, R.dimen.pp_space_8)
         }
@@ -238,7 +238,7 @@ class FramesView(
                 }
             }
         }
-        val columns = if (availableDp >= 720f && !largeText) 2 else 1
+        val columns = if (availableDp >= 600f && !largeText) 2 else 1
         if (columns == columnCount) return
         columnCount = columns
         cardViews.forEach { (it.parent as? LinearLayout)?.removeView(it) }
@@ -287,7 +287,7 @@ class FramesView(
 
     private fun cardView(model: CardModel): View {
         val res = resources
-        val radius = res.getDimension(R.dimen.pp_radius_group)
+        val radius = res.getDimension(R.dimen.pp_radius_modal)
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -472,11 +472,12 @@ class FramesView(
     }
 
     private class CoverView(context: Context, private val asset: AssetEntity?, private val loader: ThumbnailLoader, private val remote: dev.photopilot.scaffold.data.remote.PlaybackItem?, private val media: dev.photopilot.scaffold.data.remote.RemoteMediaRepository?) : FrameLayout(context) {
-        private val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        private val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val previewImage: android.graphics.Bitmap?
             get() = (image.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
 
         fun showPreviewImage(bitmap: android.graphics.Bitmap?) {
+            image.scaleType = ImageView.ScaleType.FIT_CENTER
             image.setImageBitmap(bitmap)
             placeholder.visibility = if (bitmap == null) VISIBLE else GONE
         }

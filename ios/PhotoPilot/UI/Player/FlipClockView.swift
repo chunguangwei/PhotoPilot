@@ -2,6 +2,7 @@ import UIKit
 
 final class FlipClockView: UIView {
     var hour24: Bool?
+    var isApplicationActive: () -> Bool = { UIApplication.shared.applicationState == .active }
 
     private let hourCard = FlipCardView()
     private let minuteCard = FlipCardView()
@@ -76,7 +77,7 @@ final class FlipClockView: UIView {
         let minuteText = String(format: "%02d", calendar.component(.minute, from: date))
         let secondText = String(format: "%02d", calendar.component(.second, from: date))
         let key = hourText + minuteText + secondText + (period ?? "")
-        let animate = lastDate.map { date.timeIntervalSince($0) > 0 && date.timeIntervalSince($0) < 1.5 } ?? false
+        let animate = isApplicationActive() && (lastDate.map { date.timeIntervalSince($0) > 0 && date.timeIntervalSince($0) < 1.5 } ?? false)
         lastDate = date
         guard key != lastKey else { return }
         lastKey = key
@@ -162,8 +163,7 @@ private final class FlipCardView: UIView, CAAnimationDelegate {
         stopFlip()
         value = next
         guard animate, !old.isEmpty, window != nil, bounds.height > 0,
-              !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled,
-              UIApplication.shared.applicationState == .active else {
+              !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled else {
             stopFlip()
             return
         }

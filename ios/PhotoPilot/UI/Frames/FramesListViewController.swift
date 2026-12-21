@@ -16,7 +16,6 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
     private var columnCount = 0
     private var pageWidthConstraint: NSLayoutConstraint?
     private var cards: [FrameCardDTO] = []
-    private var libraryEmpty = true
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -62,9 +61,11 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
             UIAction(title: AIText.value("Online photos", "在线选片"), image: UIImage(systemName: "network"), identifier: UIAction.Identifier("frames.onlinePhotos")) { [weak self] _ in self?.openOnlinePhotos() },
             UIAction(title: AIText.value("Select photos manually", "手动选片"), image: UIImage(systemName: "rectangle.stack")) { [weak self] _ in self?.handleCreate() }
         ])
-        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        createButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         createButton.setContentHuggingPriority(.required, for: .horizontal)
         header.addArrangedSubview(titleLabel)
+        aiButton.tintColor = ThemeColor.accentAction
         aiButton.setTitle(AIText.value("Create AI frames", "AI 创建相框"), for: .normal)
         aiButton.titleLabel?.font = ThemeFont.body()
         aiButton.titleLabel?.adjustsFontForContentSizeCategory = true
@@ -72,7 +73,7 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
         aiButton.heightAnchor.constraint(greaterThanOrEqualToConstant: ThemeMetrics.touchTarget).isActive = true
         aiButton.accessibilityIdentifier = "frames.createAI"
         aiButton.addTarget(self, action: #selector(openAIFrames), for: .touchUpInside)
-        header.addArrangedSubview(aiButton)
+        onlineButton.tintColor = ThemeColor.accentAction
         onlineButton.setTitle(AIText.value("Online photos", "在线选片"), for: .normal)
         onlineButton.titleLabel?.font = ThemeFont.body()
         onlineButton.titleLabel?.adjustsFontForContentSizeCategory = true
@@ -80,7 +81,6 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
         onlineButton.heightAnchor.constraint(greaterThanOrEqualToConstant: ThemeMetrics.touchTarget).isActive = true
         onlineButton.accessibilityIdentifier = "frames.onlinePhotos"
         onlineButton.addTarget(self, action: #selector(openOnlinePhotos), for: .touchUpInside)
-        header.addArrangedSubview(onlineButton)
         header.axis = .vertical
         header.spacing = ThemeMetrics.space16
 
@@ -153,12 +153,12 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
         }
         let availableWidth = width - 2 * inset
         let largeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let headerAxis: NSLayoutConstraint.Axis = !largeText && (!cards.isEmpty || availableWidth >= 480) ? .horizontal : .vertical
+        let headerAxis: NSLayoutConstraint.Axis = !largeText && availableWidth >= 280 && (!cards.isEmpty || availableWidth >= 480) ? .horizontal : .vertical
         if header.axis != headerAxis {
             header.axis = headerAxis
             header.alignment = headerAxis == .horizontal ? .center : .fill
         }
-        let columns = availableWidth >= 720 && !largeText ? 2 : 1
+        let columns = availableWidth >= 600 && !largeText ? 2 : 1
         guard columns != columnCount else { return }
         columnCount = columns
         arrangeCards()
@@ -194,9 +194,7 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
         Task { [weak self] in
             guard let self else { return }
             async let cardsFetch = environment.frameManager.frameCards()
-            async let libraryFetch = environment.assets.libraryItems()
             let fetched = (try? await cardsFetch) ?? []
-            libraryEmpty = ((try? await libraryFetch) ?? []).isEmpty
             var enriched: [FrameCardDTO] = []
             for card in fetched {
                 let counts = (try? await environment.frameManager.frameCounts(frameID: card.id))
@@ -264,24 +262,12 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
                 color: ThemeColor.textSecondary,
                 header: false
             ))
-            if libraryEmpty {
-                emptyStack.addArrangedSubview(makeLabel(
-                    key: "frames.curate_hint_title",
-                    font: ThemeFont.body(),
-                    color: ThemeColor.textPrimary,
-                    header: false
-                ))
-                emptyStack.addArrangedSubview(makeLabel(
-                    key: "frames.curate_hint_body",
-                    font: ThemeFont.meta(),
-                    color: ThemeColor.textSecondary,
-                    header: false
-                ))
-            }
             let createButton = ActionButton(titleKey: "frames.create", style: .primary)
             createButton.addTarget(self, action: #selector(handleCreate), for: .touchUpInside)
             emptyStack.setCustomSpacing(ThemeMetrics.space16, after: emptyStack.arrangedSubviews.last!)
             emptyStack.addArrangedSubview(createButton)
+            emptyStack.addArrangedSubview(aiButton)
+            emptyStack.addArrangedSubview(onlineButton)
             return
         }
 
@@ -321,7 +307,8 @@ final class FramesListViewController: UIViewController, UIScrollViewDelegate {
     private func makeCard(_ card: FrameCardDTO, index: Int) -> UIControl {
         let control = FrameCardControl()
         control.backgroundColor = ThemeColor.panel
-        control.layer.cornerRadius = ThemeMetrics.radiusGroup
+        control.layer.cornerRadius = 24
+        control.layer.cornerCurve = .continuous
         control.clipsToBounds = true
         control.isAccessibilityElement = false
         control.shouldGroupAccessibilityChildren = true
@@ -629,7 +616,8 @@ private final class FrameCoverView: UIView {
         backgroundColor = ThemeColor.canvas
         imageView.isUserInteractionEnabled = false
         placeholder.isUserInteractionEnabled = false
-        imageView.contentMode = .scaleAspectFit
+        imageView.contentMode = .scaleAspectFill
+        clipsToBounds = true
         addSubview(placeholder)
         addSubview(imageView)
     }

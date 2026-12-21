@@ -12,15 +12,26 @@ import dev.photopilot.scaffold.ui.widget.secondaryButton
 
 class WelcomeView(context: Context) : ScrollView(context) {
 
+    private val column: LinearLayout
+
     var onPrimary: (() -> Unit)? = null
     var onSecondary: (() -> Unit)? = null
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val inset = resources.getDimensionPixelSize(R.dimen.pp_content_inset_compact)
+        val maxWidth = (520 * resources.displayMetrics.density).toInt()
+        val horizontal = maxOf(inset, (width - maxWidth) / 2)
+        if (column.paddingLeft != horizontal) column.setPadding(horizontal, column.paddingTop, horizontal, column.paddingBottom)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 
     init {
         setBackgroundColor(context.getColor(R.color.pp_surface_canvas))
         isFillViewport = true
         val res = resources
         val inset = res.getDimensionPixelSize(R.dimen.pp_content_inset)
-        val column = LinearLayout(context).apply {
+        column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(inset, inset, inset, inset)

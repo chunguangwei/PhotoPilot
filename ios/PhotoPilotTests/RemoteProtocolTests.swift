@@ -580,6 +580,10 @@ final class RemoteProtocolTests: XCTestCase {
     func testRealMultilingualRemotePreviewAndCanonicalConfirmation() async throws {
         guard let resources = Bundle.main.resourceURL,
               FileManager.default.fileExists(atPath: resources.appendingPathComponent("text_model_int8.onnx").path) else { throw XCTSkip("Requires isolated verified model fixtures") }
+        let runtime = AIExecutionRuntime.shared
+        let permitID = "remote-ai-fixture-" + UUID().uuidString
+        let permit = runtime.begin(permitID, userInitiated: false, expiration: { _ in })
+        defer { runtime.end(permitID, token: permit) }
         let (controller, sourceID) = try library()
         let fixture = RemoteIndexFixture(paths: ["family/abstract.png"])
         let media = RemoteMediaService(controller: controller, adapterFactory: { _ in fixture })

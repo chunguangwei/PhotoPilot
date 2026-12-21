@@ -90,3 +90,92 @@ enum ThemeMetrics {
     static let touchTarget: CGFloat = 44
     static let controlOpacity: CGFloat = 0.94
 }
+
+@MainActor
+final class GlassSurfaceView: UIVisualEffectView {
+    private let onPhoto: Bool
+
+    init(onPhoto: Bool = false) {
+        self.onPhoto = onPhoto
+        super.init(effect: nil)
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        updateMaterial()
+        NotificationCenter.default.addObserver(self, selector: #selector(materialEnvironmentChanged), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(materialEnvironmentChanged), name: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(materialEnvironmentChanged), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    @objc nonisolated private func materialEnvironmentChanged() {
+        Task { @MainActor [weak self] in self?.updateMaterial() }
+    }
+
+    private func updateMaterial() {
+        let process = ProcessInfo.processInfo
+        let solid = UIAccessibility.isReduceTransparencyEnabled || process.isLowPowerModeEnabled ||
+            process.thermalState == .serious || process.thermalState == .critical
+        if solid {
+            effect = nil
+            backgroundColor = onPhoto ? ThemeColor.photoControl : ThemeColor.panel
+        } else if #available(iOS 26.0, *) {
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = onPhoto ? ThemeColor.photoControl.withAlphaComponent(0.72) : ThemeColor.panel.withAlphaComponent(0.35)
+            effect = glass
+            backgroundColor = .clear
+        } else if onPhoto {
+            effect = nil
+            backgroundColor = ThemeColor.photoControl.withAlphaComponent(0.9)
+        } else {
+            effect = UIBlurEffect(style: .systemChromeMaterial)
+            backgroundColor = .clear
+        }
+    }
+
+    static func install(in host: UIView, onPhoto: Bool = false) {
+        let surface = GlassSurfaceView(onPhoto: onPhoto)
+        surface.frame = host.bounds
+        host.backgroundColor = .clear
+        host.insertSubview(surface, at: 0)
+        host.clipsToBounds = true
+    }
+}
+
+@MainActor
+extension UIViewController {
+    func updateFoldFormSafeArea() {
+        guard #available(iOS 27.1, *) else { return }
+        let current = additionalSafeAreaInsets
+        let actual = view.safeAreaInsets
+        let safe = view.bounds.inset(by: UIEdgeInsets(
+            top: max(0, actual.top - current.top),
+            left: max(0, actual.left - current.left),
+            bottom: max(0, actual.bottom - current.bottom),
+            right: max(0, actual.right - current.right)
+        ))
+        var next = UIEdgeInsets.zero
+        for region in view.reservedRegions(kind: .division) where region.isActive {
+            let fold = region.frame
+            if fold.height >= safe.height * 0.5, fold.minX > safe.minX, fold.maxX < safe.maxX {
+                if fold.minX - safe.minX >= safe.maxX - fold.maxX {
+                    next.right = safe.maxX - fold.minX
+                } else {
+                    next.left = fold.maxX - safe.minX
+                }
+                break
+            }
+            if fold.width >= safe.width * 0.5, fold.minY > safe.minY, fold.maxY < safe.maxY {
+                if fold.minY - safe.minY >= safe.maxY - fold.maxY {
+                    next.bottom = safe.maxY - fold.minY
+                } else {
+                    next.top = fold.maxY - safe.minY
+                }
+                break
+            }
+        }
+        if current != next { additionalSafeAreaInsets = next }
+    }
+}

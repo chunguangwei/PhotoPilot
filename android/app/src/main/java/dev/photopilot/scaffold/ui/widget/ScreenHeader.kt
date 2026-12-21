@@ -29,21 +29,7 @@ internal fun backButton(context: Context, onBack: () -> Unit): LinearLayout =
         }
         val iconSize = res.getDimensionPixelSize(R.dimen.pp_icon_button)
         addView(icon, LinearLayout.LayoutParams(iconSize, iconSize))
-        val label = TextView(context).apply {
-            text = res.getString(R.string.common_back)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(R.dimen.pp_text_body))
-            setTextColor(context.getColor(R.color.pp_text_primary))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        addView(
-            label,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = res.getDimensionPixelSize(R.dimen.pp_space_8)
-            },
-        )
+
     }
 
 internal fun screenHeader(context: Context, titleRes: Int, onBack: () -> Unit): LinearLayout =

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -211,11 +212,8 @@ class PlayerView(
                 return super.dispatchTouchEvent(event)
             }
         }.apply {
-            alpha = CONTROLS_ALPHA
-            background = GradientDrawable().apply {
-                setColor(context.getColor(R.color.pp_surface_photo_control))
-                cornerRadius = res.getDimension(R.dimen.pp_radius_modal)
-            }
+            alpha = 1f
+            background = dev.photopilot.scaffold.ui.widget.glassSurface(context, onPhoto = true)
             clipToOutline = true
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -771,6 +769,49 @@ class PlayerView(
             width.toLong(), height.toLong(),
         )
 
+    private var foldSafePane: Rect? = null
+
+    internal fun setFoldSafePane(pane: Rect?) {
+        if (foldSafePane == pane) return
+        foldSafePane = pane
+        forceLayout()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val pane = foldSafePane
+        val left = pane?.left ?: 0
+        val right = if (pane == null) 0 else (width - pane.right).coerceAtLeast(0)
+        val inset = resources.getDimensionPixelSize(R.dimen.pp_content_inset)
+        for (child in listOf(controlsBar, overlayColumn, noticeLine, singlePhotoLine)) {
+            val params = child.layoutParams as LayoutParams
+            val padding = if (child == overlayColumn) inset else 0
+            params.leftMargin = left + padding
+            params.rightMargin = right + padding
+            params.marginStart = params.leftMargin
+            params.marginEnd = params.rightMargin
+        }
+        for (overlay in listOf(emptyOverlay, restingOverlay, safeOverlay, failedOverlay)) {
+            val desiredLeft = left + inset
+            val desiredRight = right + inset
+            if (overlay.paddingLeft != desiredLeft || overlay.paddingRight != desiredRight) {
+                overlay.setPadding(desiredLeft, inset, desiredRight, inset)
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val pane = foldSafePane ?: return
+        for (child in listOf(controlsBar, overlayColumn, noticeLine, singlePhotoLine)) {
+            val gravity = (child.layoutParams as LayoutParams).gravity
+            if (gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL && child.visibility != View.GONE) {
+                child.offsetLeftAndRight(pane.centerX() - child.width / 2 - child.left)
+            }
+        }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (oldw == 0 || oldh == 0) return
@@ -1145,7 +1186,6 @@ class PlayerView(
         const val CLOCK_TICK_MS = 30_000L
         const val SECOND_TICK_MS = 1_000L
         const val SECOND_TICK_MIN_DELAY_MS = 50L
-        const val CONTROLS_ALPHA = 0.94f
         const val SCRIM_ALPHA = 0.35f
         const val REST_DIM_ALPHA = 191
         const val VIDEO_FADE_MS = 800L

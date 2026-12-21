@@ -9,7 +9,7 @@ final class NavItemButton: UIControl {
 
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
-    private let indicator = UIView()
+    private let selectionBackground = UIView()
     private let style: Style
     private var labelHeight: NSLayoutConstraint?
 
@@ -38,9 +38,18 @@ final class NavItemButton: UIControl {
         accessibilityLabel = L10n.string(item.titleKey)
         accessibilityTraits = [.button]
 
-        indicator.backgroundColor = ThemeColor.accentAction
-        indicator.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(indicator)
+        selectionBackground.backgroundColor = ThemeColor.accentBrand.withAlphaComponent(0.18)
+        selectionBackground.layer.cornerRadius = 20
+        selectionBackground.layer.cornerCurve = .continuous
+        selectionBackground.isUserInteractionEnabled = false
+        selectionBackground.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(selectionBackground)
+        NSLayoutConstraint.activate([
+            selectionBackground.topAnchor.constraint(equalTo: topAnchor, constant: 3),
+            selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3),
+            selectionBackground.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
+            selectionBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3)
+        ])
 
         iconView.image = UIImage(systemName: item.symbolName)
         iconView.contentMode = .scaleAspectFit
@@ -80,11 +89,7 @@ final class NavItemButton: UIControl {
                 height,
                 iconView.widthAnchor.constraint(equalToConstant: 28),
                 iconView.heightAnchor.constraint(equalToConstant: 28),
-                indicator.topAnchor.constraint(equalTo: topAnchor),
-                indicator.leadingAnchor.constraint(equalTo: leadingAnchor),
-                indicator.trailingAnchor.constraint(equalTo: trailingAnchor),
-                indicator.heightAnchor.constraint(equalToConstant: NavChromeMetrics.selectionIndicator),
-                content.topAnchor.constraint(greaterThanOrEqualTo: indicator.bottomAnchor, constant: ThemeMetrics.space4),
+                content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: ThemeMetrics.space4),
                 content.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -ThemeMetrics.space4),
                 content.centerYAnchor.constraint(equalTo: centerYAnchor),
                 content.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -105,10 +110,6 @@ final class NavItemButton: UIControl {
                 content.widthAnchor.constraint(equalTo: widthAnchor, constant: -8),
                 titleLabel.widthAnchor.constraint(equalTo: content.widthAnchor),
                 height,
-                indicator.leadingAnchor.constraint(equalTo: leadingAnchor),
-                indicator.topAnchor.constraint(equalTo: topAnchor),
-                indicator.bottomAnchor.constraint(equalTo: bottomAnchor),
-                indicator.widthAnchor.constraint(equalToConstant: NavChromeMetrics.selectionIndicator),
                 content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: ThemeMetrics.space4),
                 content.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -ThemeMetrics.space4),
                 content.centerXAnchor.constraint(equalTo: centerXAnchor),
@@ -121,13 +122,9 @@ final class NavItemButton: UIControl {
             titleLabel.font = ThemeFont.body()
             titleLabel.numberOfLines = 0
             NSLayoutConstraint.activate([
-                indicator.leadingAnchor.constraint(equalTo: leadingAnchor),
-                indicator.topAnchor.constraint(equalTo: topAnchor),
-                indicator.bottomAnchor.constraint(equalTo: bottomAnchor),
-                indicator.widthAnchor.constraint(equalToConstant: NavChromeMetrics.selectionIndicator),
                 content.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: ThemeMetrics.space4),
                 content.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -ThemeMetrics.space4),
-                content.leadingAnchor.constraint(equalTo: indicator.trailingAnchor, constant: ThemeMetrics.space16),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: ThemeMetrics.space16),
                 content.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -ThemeMetrics.space8),
                 content.centerYAnchor.constraint(equalTo: centerYAnchor)
             ])
@@ -182,7 +179,7 @@ final class NavItemButton: UIControl {
         let color = isSelected ? ThemeColor.accentAction : ThemeColor.textSecondary
         iconView.tintColor = color
         titleLabel.textColor = color
-        indicator.isHidden = !isSelected
+        selectionBackground.isHidden = !isSelected
         if isSelected {
             accessibilityTraits.insert(.selected)
         } else {

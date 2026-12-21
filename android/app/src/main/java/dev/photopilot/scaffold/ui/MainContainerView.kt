@@ -17,6 +17,13 @@ class MainContainerView(context: Context) : FrameLayout(context) {
     private val contentContainer = FrameLayout(context)
     private var chromeView: View? = null
     private var chromeTier: ChromeTier? = null
+    internal var bookNavigation: Pair<Int, Int>? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            forceLayout()
+        }
+    private var installedBookNavigation: Pair<Int, Int>? = null
 
     var currentSection: MainSection = MainSection.FRAMES
         private set
@@ -61,29 +68,31 @@ class MainContainerView(context: Context) : FrameLayout(context) {
         val widthPx = MeasureSpec.getSize(widthMeasureSpec)
         if (widthPx > 0) {
             val widthDp = widthPx / resources.displayMetrics.density
+            val heightDp = MeasureSpec.getSize(heightMeasureSpec) / resources.displayMetrics.density
             val tier = when {
-                widthDp < COMPACT_MAX_WIDTH_DP -> ChromeTier.BOTTOM
-                widthDp < SIDEBAR_MIN_WIDTH_DP -> ChromeTier.RAIL
+                bookNavigation != null -> ChromeTier.SIDEBAR
+                widthDp < COMPACT_MAX_WIDTH_DP || resources.configuration.fontScale >= 1.5f -> ChromeTier.BOTTOM
+                widthDp < SIDEBAR_MIN_WIDTH_DP || heightDp < 480 -> ChromeTier.RAIL
                 else -> ChromeTier.SIDEBAR
             }
-            if (tier != chromeTier) {
+            if (tier != chromeTier || installedBookNavigation != bookNavigation) {
                 chromeTier = tier
+                installedBookNavigation = bookNavigation
                 rebuildChrome(tier)
             }
         }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
         if (chromeTier == ChromeTier.BOTTOM) {
-            val chrome = chromeView ?: return
-            val contentLp = contentContainer.layoutParams as LayoutParams
-            if (contentLp.bottomMargin != chrome.height) {
-                contentLp.bottomMargin = chrome.height
-                contentContainer.layoutParams = contentLp
+            val chrome = chromeView
+            if (chrome != null) {
+                val layout = chrome.layoutParams as LayoutParams
+                chrome.measure(
+                    MeasureSpec.makeMeasureSpec((widthPx - layout.leftMargin - layout.rightMargin).coerceAtLeast(0), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(heightMeasureSpec), MeasureSpec.AT_MOST),
+                )
+                (contentContainer.layoutParams as LayoutParams).bottomMargin = chrome.measuredHeight + layout.bottomMargin
             }
         }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     private fun rebuildChrome(tier: ChromeTier) {
@@ -92,6 +101,8 @@ class MainContainerView(context: Context) : FrameLayout(context) {
         val chromeLp: LayoutParams
         val contentLp = contentContainer.layoutParams as LayoutParams
         contentLp.bottomMargin = 0
+        contentLp.leftMargin = 0
+        contentLp.rightMargin = 0
         when (tier) {
             ChromeTier.BOTTOM -> {
                 chrome = BottomNavView(context)
@@ -100,6 +111,9 @@ class MainContainerView(context: Context) : FrameLayout(context) {
                     LayoutParams.WRAP_CONTENT,
                 ).apply {
                     gravity = Gravity.BOTTOM
+                    marginStart = resources.getDimensionPixelSize(R.dimen.pp_space_12)
+                    marginEnd = marginStart
+                    bottomMargin = resources.getDimensionPixelSize(R.dimen.pp_space_8)
                 }
                 contentLp.marginStart = 0
                 contentLp.marginEnd = 0
@@ -126,6 +140,17 @@ class MainContainerView(context: Context) : FrameLayout(context) {
                 contentLp.marginStart = chromeLp.width
                 contentLp.marginEnd = 0
             }
+        }
+        bookNavigation?.let { (leading, trailingStart) ->
+            val gap = resources.getDimensionPixelSize(R.dimen.pp_space_8)
+            chromeLp.gravity = Gravity.LEFT
+            chromeLp.leftMargin = gap
+            chromeLp.width = (leading - gap * 2).coerceAtLeast(0)
+            chromeLp.topMargin = gap
+            chromeLp.bottomMargin = gap
+            contentLp.marginStart = trailingStart + gap
+            contentLp.leftMargin = trailingStart + gap
+            contentLp.rightMargin = 0
         }
         contentContainer.layoutParams = contentLp
         (chrome as NavChrome).apply {

@@ -27,6 +27,7 @@ class SourcesView(context: Context) : ScrollView(context) {
     var onNasEdit: ((String) -> Unit)? = null
     var onNasMirrorToggle: ((String, Boolean) -> Unit)? = null
 
+    private val column: LinearLayout
     private val jobStatusRow: LinearLayout
     private val jobStatusState: TextView
     private val nasSourcesColumn: LinearLayout
@@ -34,13 +35,22 @@ class SourcesView(context: Context) : ScrollView(context) {
     private var renderedNasModels: List<NasSourceModel>? = null
     private var renderedLocalModels: List<LocalReferenceModel>? = null
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val inset = resources.getDimensionPixelSize(R.dimen.pp_content_inset_compact)
+        val maxBody = resources.getDimensionPixelSize(R.dimen.pp_body_max_width)
+        val horizontal = maxOf(inset, (width - maxBody) / 2)
+        if (column.paddingLeft != horizontal) column.setPadding(horizontal, column.paddingTop, horizontal, column.paddingBottom)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     init {
         setBackgroundColor(context.getColor(R.color.pp_surface_canvas))
         val res = resources
         val inset = res.getDimensionPixelSize(
             if (res.configuration.screenWidthDp < 600) R.dimen.pp_content_inset_compact else R.dimen.pp_content_inset,
         )
-        val column = LinearLayout(context).apply {
+        column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(inset, inset, inset, inset)
         }

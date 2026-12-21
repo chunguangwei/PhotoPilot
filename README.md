@@ -14,6 +14,12 @@ Turn a spare iPad or Android tablet into a digital photo frame: reference device
 - 照片只在本机处理；不上传、不记录照片名与路径
 - Android 内置 GitHub 更新检查（断点续传 + 前台保活下载）
 
+## 自适应界面 / Adaptive interface
+
+悬浮玻璃导航和播放控件沿用暖白、墨色与香槟金。导航随窗口宽度、方向与折叠状态调整，窄屏保留易触达的底栏，大屏可使用侧导航。连续折叠屏的照片完整展示，操作控件避开折痕。iOS 在系统支持时使用原生玻璃材质，并在低电量、减少透明度或系统热状态严重时使用实底；Android 使用轻量半透明材质。
+
+Floating glass navigation and playback controls retain PhotoPilot’s warm neutral palette. Navigation adapts to window size, orientation, and folding posture. Continuous foldable displays keep photos in view while placing controls clear of the fold. On supported iOS versions, native glass adapts to accessibility, power and thermal settings. Android uses lightweight translucent surfaces.
+
 ## NAS 浏览与选片修复 / NAS browsing and selection（1.4.1）
 
 Android 的 SMB、WebDAV 来源可直接选择“浏览照片”，按需模式通过“刷新照片列表”更新目录。图库和相框选片显示 NAS 索引中的照片数量，无需先下载原图。确认选片后首页显示相框并支持在线播放，临时缓存有容量上限；离线同步由用户主动开启。

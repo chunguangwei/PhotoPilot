@@ -12,6 +12,8 @@ final class SettingsViewController: UIViewController {
     private var pageVisible = false
     private weak var pendingModelFocus: UIView?
     private var formWidthConstraint: NSLayoutConstraint?
+    private var titleLeadingConstraint: NSLayoutConstraint?
+    private var titleTrailingConstraint: NSLayoutConstraint?
     private var adaptiveControlRows: [(stack: UIStackView, switchLabelWidth: NSLayoutConstraint?)] = []
 
     private let appearanceSegmented = UISegmentedControl()
@@ -70,19 +72,17 @@ final class SettingsViewController: UIViewController {
 
         let formWidth = formStack.widthAnchor.constraint(equalToConstant: ThemeMetrics.bodyMaxWidth)
         formWidthConstraint = formWidth
+        let titleLeading = titleLabel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: ThemeMetrics.contentInset)
+        let titleTrailing = titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -ThemeMetrics.contentInset)
+        titleLeadingConstraint = titleLeading
+        titleTrailingConstraint = titleTrailing
         NSLayoutConstraint.activate([
             titleLabel.topAnchor.constraint(
                 equalTo: view.safeAreaLayoutGuide.topAnchor,
                 constant: ThemeMetrics.space24
             ),
-            titleLabel.leadingAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.leadingAnchor,
-                constant: ThemeMetrics.contentInset
-            ),
-            titleLabel.trailingAnchor.constraint(
-                lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor,
-                constant: -ThemeMetrics.contentInset
-            ),
+            titleLeading,
+            titleTrailing,
             scrollView.topAnchor.constraint(
                 equalTo: titleLabel.bottomAnchor,
                 constant: ThemeMetrics.space16
@@ -146,8 +146,13 @@ final class SettingsViewController: UIViewController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if view.bounds.width > 0 {
-            let availableWidth = max(0, view.bounds.width - 2 * ThemeMetrics.contentInset)
-            formWidthConstraint?.constant = min(availableWidth, ThemeMetrics.bodyMaxWidth)
+            let inset = view.bounds.width < 600 ? ThemeMetrics.contentInsetCompact : ThemeMetrics.contentInset
+            let availableWidth = max(0, view.bounds.width - 2 * inset)
+            let formWidth = min(availableWidth, ThemeMetrics.bodyMaxWidth)
+            formWidthConstraint?.constant = formWidth
+            let side = max(inset, (view.bounds.width - formWidth) / 2)
+            titleLeadingConstraint?.constant = side
+            titleTrailingConstraint?.constant = -side
         }
         let stacked = view.bounds.width < 480 || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         for adaptiveRow in adaptiveControlRows where adaptiveRow.stack.axis != (stacked ? .vertical : .horizontal) {

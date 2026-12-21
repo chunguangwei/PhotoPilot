@@ -3,7 +3,7 @@ package dev.photopilot.scaffold
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.photopilot.scaffold.data.AppEnvironment
@@ -37,16 +37,16 @@ class RemoteReferenceReloadTest {
                 view = MainActivity::class.java.getDeclaredField("remoteFrameView").apply { isAccessible = true }.get(activity) as RemoteFrameView
                 repeat(4) { view.reloadSources() }
             }
-            await { descendants(view).filterIsInstance<CheckBox>().count { it.text.startsWith("Current ") } == 4 }
+            await { photoCells(view).count { it.contentDescription.toString().startsWith("Current ") } == 4 }
             instrumentation.runOnMainSync {
-                descendants(view).filterIsInstance<CheckBox>().first { it.text.startsWith("Current ") }.performClick()
+                photoCells(view).first { it.contentDescription.toString().startsWith("Current ") }.performClick()
                 repeat(4) { view.reloadSources() }
             }
             delay(600)
             instrumentation.runOnMainSync {
-                val rows = descendants(view).filterIsInstance<CheckBox>().filter { it.text.startsWith("Current ") }
+                val rows = photoCells(view).filter { it.contentDescription.toString().startsWith("Current ") }
                 assertEquals(4, rows.size)
-                assertEquals(1, rows.count { it.isChecked })
+                assertEquals(1, rows.count { it.contentDescription.toString().endsWith("，selected") || it.contentDescription.toString().endsWith("，已选") })
                 for (name in listOf("Reload B", "Reload A")) {
                     view.javaClass.getDeclaredMethod("chooseAdditionalSource").apply { isAccessible = true }.invoke(view)
                     val list = android.view.inspector.WindowInspector.getGlobalWindowViews().flatMap(::descendants)
@@ -55,19 +55,24 @@ class RemoteReferenceReloadTest {
                     list.performItemClick(list.getChildAt(position - list.firstVisiblePosition), position, list.adapter.getItemId(position))
                 }
             }
-            await { descendants(view).filterIsInstance<CheckBox>().count { it.text.startsWith("Current ") } == 4 }
+            await { photoCells(view).count { it.contentDescription.toString().startsWith("Current ") } == 4 }
             delay(400)
             instrumentation.runOnMainSync {
-                val rows = descendants(view).filterIsInstance<CheckBox>()
-                assertEquals(4, rows.count { it.text.startsWith("Current ") })
-                assertTrue(rows.none { it.text.startsWith("Other ") })
-                assertEquals(1, rows.count { it.isChecked })
+                val rows = photoCells(view)
+                assertEquals(4, rows.count { it.contentDescription.toString().startsWith("Current ") })
+                assertTrue(rows.none { it.contentDescription.toString().startsWith("Other ") })
+                assertEquals(1, rows.count { it.contentDescription.toString().endsWith("，selected") || it.contentDescription.toString().endsWith("，已选") })
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             for ((sourceId, _) in sources) env.database.sourceDao().getById(sourceId)?.let { env.database.sourceDao().delete(it) }
         }
         Unit
+    }
+
+    private fun photoCells(view: View) = descendants(view).filterIsInstance<FrameLayout>().filter {
+        val description = it.contentDescription?.toString().orEmpty()
+        description.startsWith("Current ") || description.startsWith("Other ")
     }
 
     private suspend fun await(predicate: () -> Boolean) = withTimeout(10000) { while (!predicate()) delay(100) }

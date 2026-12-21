@@ -3,6 +3,7 @@ package dev.photopilot.scaffold.ui.navigation
 import android.content.Context
 import android.widget.LinearLayout
 import dev.photopilot.scaffold.R
+import dev.photopilot.scaffold.ui.widget.glassSurface
 import dev.photopilot.scaffold.ui.MainSection
 
 internal class BottomNavView(context: Context) : LinearLayout(context), NavChrome {
@@ -13,11 +14,9 @@ internal class BottomNavView(context: Context) : LinearLayout(context), NavChrom
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(context.getColor(R.color.pp_surface_panel))
-        addView(
-            separatorView(context),
-            LayoutParams(LayoutParams.MATCH_PARENT, SEPARATOR_SIZE_PX),
-        )
+        background = glassSurface(context)
+        val padding = resources.getDimensionPixelSize(R.dimen.pp_space_4)
+        setPadding(padding, padding, padding, padding)
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
         }

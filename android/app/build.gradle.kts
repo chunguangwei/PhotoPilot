@@ -22,6 +22,7 @@ dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.window:window:1.4.0")
     implementation("androidx.room:room-ktx:$roomVersion")
     implementation("com.hierynomus:smbj:$smbjVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
@@ -52,8 +53,8 @@ android {
         applicationId = "dev.photopilot.scaffold"
         minSdk = 29
         targetSdk = 36
-        versionCode = 90
-        versionName = "1.4.29"
+        versionCode = 91
+        versionName = "1.4.30"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -10,6 +10,7 @@ final class AIModelsViewController: UIViewController {
     private var polling: Task<Void, Never>?
     private var statusLabels: [String: UILabel] = [:]
     private var actionButtons: [String: ActionButton] = [:]
+    private var deleteButtons: [String: ActionButton] = [:]
     private var modelViews: [String: UIView] = [:]
     private var renderedIDs: [String] = []
     private var pendingFocusID: String?
@@ -83,24 +84,34 @@ final class AIModelsViewController: UIViewController {
         return label
     }
 
-    private func refresh() async {
-        guard let manager = await environment.aiFrames.models else { return }
-        let catalog = (try? await environment.aiFrames.catalog()) ?? []
-        let downloads = await manager.downloadStates()
-        var ready: Set<String> = []
-        for model in catalog where await manager.isInstalled(model) { ready.insert(model.id) }
-        guard !Task.isCancelled else { return }
+    private func renderCatalog(_ catalog: [AIModelDescriptor]) {
         models = catalog
-        states = Dictionary(uniqueKeysWithValues: downloads.map { ($0.modelID, $0) })
-        installed = ready
         if renderedIDs != models.map(\.id) {
             for view in modelViews.values { view.removeFromSuperview() }
             modelViews.removeAll()
             statusLabels.removeAll()
             actionButtons.removeAll()
+            deleteButtons.removeAll()
             for model in models { addModel(model) }
             renderedIDs = models.map(\.id)
         }
+        if let id = pendingFocusID, let target = modelViews[id] {
+            pendingFocusID = nil
+            view.layoutIfNeeded()
+            onFocus?(target)
+        }
+    }
+
+    private func refresh() async {
+        guard let manager = environment.aiFrames.models, !Task.isCancelled else { return }
+        let catalog = manager.catalog.models
+        renderCatalog(catalog)
+        let downloads = await manager.downloadStates()
+        var ready: Set<String> = []
+        for model in catalog where await manager.isInstalled(model) { ready.insert(model.id) }
+        guard !Task.isCancelled else { return }
+        states = Dictionary(uniqueKeysWithValues: downloads.map { ($0.modelID, $0) })
+        installed = ready
         for model in models {
             let state = states[model.id]
             let size = ByteCountFormatter.string(fromByteCount: model.byteSize, countStyle: .file)
@@ -111,23 +122,23 @@ final class AIModelsViewController: UIViewController {
             let action = actionButtons[model.id]
             action?.setTitle(state?.status == "downloading" ? AIText.value("Pause download", "暂停下载")
                 : (installed.contains(model.id) ? AIText.value("Downloaded", "已下载") : AIText.value("Download / continue", "下载 / 继续下载")))
+            action?.isEnabled = true
             action?.isHidden = installed.contains(model.id)
-        }
-        if let id = pendingFocusID, let target = modelViews[id] {
-            pendingFocusID = nil
-            view.layoutIfNeeded()
-            onFocus?(target)
+            deleteButtons[model.id]?.isEnabled = true
         }
     }
 
     private func addModel(_ model: AIModelDescriptor) {
         let title = label(model.title)
         title.accessibilityTraits.insert(.header)
-        let detail = label("", secondary: true)
+        let detail = label(ByteCountFormatter.string(fromByteCount: model.byteSize, countStyle: .file) + " · " + AIText.value("Checking status…", "正在检查状态…"), secondary: true)
         detail.accessibilityIdentifier = "models.item." + model.id
         let action = button(id: "models.action." + model.id) { [weak self] in self?.activate(model) }
+        action.setTitle(AIText.value("Checking status…", "正在检查状态…"))
+        action.isEnabled = false
         let delete = button(id: "models.delete." + model.id, style: .destructive) { [weak self] in self?.confirmRemove(model) }
         delete.setTitle(AIText.value("Delete model and partial files", "删除模型及未完成文件"))
+        delete.isEnabled = false
         let group = UIStackView(arrangedSubviews: [title, detail, action, delete, label(AIText.value("Models are stored on this device, excluded from backups, and can be deleted to free space. Photos are processed on this device.", "模型仅保存在本机，排除备份，可删除回收空间。照片仍在本机处理。"), secondary: true)])
         group.axis = .vertical
         group.spacing = ThemeMetrics.space8
@@ -135,6 +146,7 @@ final class AIModelsViewController: UIViewController {
         modelViews[model.id] = group
         statusLabels[model.id] = detail
         actionButtons[model.id] = action
+        deleteButtons[model.id] = delete
     }
 
     private func button(id: String, style: ActionButton.Style = .secondary, action: @escaping () -> Void) -> ActionButton {

@@ -8,6 +8,7 @@ import dev.photopilot.scaffold.ui.widget.BrandMarkView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.photopilot.scaffold.R
+import dev.photopilot.scaffold.ui.widget.glassSurface
 import dev.photopilot.scaffold.ui.MainSection
 
 internal class SidebarNavView(context: Context) : LinearLayout(context), NavChrome {
@@ -18,7 +19,7 @@ internal class SidebarNavView(context: Context) : LinearLayout(context), NavChro
 
     init {
         orientation = HORIZONTAL
-        setBackgroundColor(context.getColor(R.color.pp_surface_panel))
+        background = glassSurface(context)
         val res = resources
         val space4 = res.getDimensionPixelSize(R.dimen.pp_space_4)
         val space16 = res.getDimensionPixelSize(R.dimen.pp_space_16)

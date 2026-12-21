@@ -223,6 +223,7 @@ final class ManualOrderViewController: UIViewController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
         guard let grid = collectionView, grid.bounds.width > 0 else { return }
         let size = CGSize(
             width: grid.bounds.width,

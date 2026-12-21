@@ -426,7 +426,7 @@ class RemoteFrameView(context: Context, private val env: AppEnvironment, private
             contentDescription = this@RemoteFrameView.text("Preview $displayName", "预览 $displayName")
             setOnClickListener { showPreview(asset, displayName) }
         }
-        cell.addView(previewButton, FrameLayout.LayoutParams(dp(32), dp(32), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply {
+        cell.addView(previewButton, FrameLayout.LayoutParams(dp(48), dp(48), android.view.Gravity.BOTTOM or android.view.Gravity.END).apply {
             bottomMargin = dp(6); marginEnd = dp(6)
         })
         fun render() {

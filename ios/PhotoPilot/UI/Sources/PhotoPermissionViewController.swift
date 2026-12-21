@@ -27,6 +27,11 @@ final class PhotoPermissionViewController: UIViewController {
         fatalError("init(coder:) is not supported")
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateFoldFormSafeArea()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         enableEdgeSwipeBack()

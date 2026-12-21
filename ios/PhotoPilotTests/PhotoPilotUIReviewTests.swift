@@ -128,7 +128,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
                 ])
                 let window = show(host, size: CGSize(width: 375, height: 667))
                 defer { window.isHidden = true }
-                let navigationStack = try XCTUnwrap(bar.subviews.first as? UIStackView)
+                let navigationStack = try XCTUnwrap(bar.subviews.compactMap { $0 as? UIStackView }.first)
                 let firstContent = try XCTUnwrap(navigationStack.arrangedSubviews.first?.subviews.compactMap { $0 as? UIStackView }.first)
                 let firstLabel = try XCTUnwrap(firstContent.arrangedSubviews.compactMap { $0 as? UILabel }.first)
                 let initialFontSize = firstLabel.font.pointSize
@@ -137,7 +137,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
                 controller.view.layoutIfNeeded()
                 bar.layoutIfNeeded()
                 XCTAssertLessThanOrEqual(bar.bounds.height, 140, "Navigation must leave room for content")
-                let stack = try XCTUnwrap(bar.subviews.first as? UIStackView)
+                let stack = try XCTUnwrap(bar.subviews.compactMap { $0 as? UIStackView }.first)
                 XCTAssertEqual(stack.arrangedSubviews.count, 4)
                 for button in stack.arrangedSubviews {
                     let content = try XCTUnwrap(button.subviews.compactMap { $0 as? UIStackView }.first)
@@ -243,7 +243,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
             )
             let window = show(host, size: CGSize(width: 375, height: 300))
             defer { window.isHidden = true }
-            let scroll = try XCTUnwrap(rail.subviews.first as? UIScrollView)
+            let scroll = try XCTUnwrap(rail.subviews.compactMap { $0 as? UIScrollView }.first)
             window.layoutIfNeeded()
             let stack = try XCTUnwrap(scroll.subviews.compactMap { $0 as? UIStackView }.first)
             let last = try XCTUnwrap(stack.arrangedSubviews.last as? NavItemButton)
@@ -483,7 +483,8 @@ final class PhotoPilotUIReviewTests: XCTestCase {
             }
             let scroll = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? UIScrollView }.first)
             let form = try XCTUnwrap(scroll.subviews.compactMap { $0 as? UIStackView }.first)
-            let expectedWidth = min(width - ThemeMetrics.contentInset * 2, ThemeMetrics.bodyMaxWidth)
+            let inset = width < 600 ? ThemeMetrics.contentInsetCompact : ThemeMetrics.contentInset
+            let expectedWidth = min(width - inset * 2, ThemeMetrics.bodyMaxWidth)
             XCTAssertEqual(form.bounds.width, expectedWidth, accuracy: 1, "host \(controller.view.bounds), scroll \(scroll.bounds), form \(form.bounds)")
             window.isHidden = true
         }
@@ -595,6 +596,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
         let controller = UIViewController()
         let clock = FlipClockView(frame: CGRect(x: 0, y: 100, width: 600, height: 180))
         clock.hour24 = true
+        clock.isApplicationActive = { true }
         controller.view.addSubview(clock)
         let window = show(controller, size: CGSize(width: 834, height: 1194))
         defer { window.isHidden = true }
@@ -605,7 +607,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
         let row = try XCTUnwrap(stack.arrangedSubviews.first as? UIStackView)
         let card = try XCTUnwrap(row.arrangedSubviews.last)
         let leaves = card.subviews.filter { $0.layer.animation(forKey: "flip") != nil }
-        XCTAssertEqual(leaves.count, 2)
+        XCTAssertEqual(leaves.count, 2, "Animation environment: state=\(UIApplication.shared.applicationState.rawValue), reduceMotion=\(UIAccessibility.isReduceMotionEnabled), enabled=\(UIView.areAnimationsEnabled), bounds=\(card.bounds)")
         for (index, leaf) in leaves.enumerated() {
             let group = try XCTUnwrap(leaf.layer.animation(forKey: "flip") as? CAAnimationGroup)
             XCTAssertEqual(group.duration, 0.92, accuracy: 0.001)
@@ -635,6 +637,7 @@ final class PhotoPilotUIReviewTests: XCTestCase {
         let controller = UIViewController()
         let clock = FlipClockView(frame: CGRect(x: 0, y: 100, width: 600, height: 180))
         clock.hour24 = true
+        clock.isApplicationActive = { true }
         controller.view.addSubview(clock)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -650,10 +653,10 @@ final class PhotoPilotUIReviewTests: XCTestCase {
         let clockRow = try XCTUnwrap(clockStack.arrangedSubviews.first as? UIStackView)
         let seconds = try XCTUnwrap(clockRow.arrangedSubviews.last)
         try await Task.sleep(nanoseconds: 230_000_000)
-        XCTAssertEqual(seconds.subviews.filter { $0.layer.animation(forKey: "flip") != nil }.count, 2)
+        XCTAssertEqual(seconds.subviews.filter { $0.layer.animation(forKey: "flip") != nil }.count, 2, "Animation environment: state=\(UIApplication.shared.applicationState.rawValue), reduceMotion=\(UIAccessibility.isReduceMotionEnabled), enabled=\(UIView.areAnimationsEnabled), bounds=\(seconds.bounds)")
         saveFlipPresentation(window, name: "flip-clock-lifting")
         try await Task.sleep(nanoseconds: 460_000_000)
-        XCTAssertEqual(seconds.subviews.filter { $0.layer.animation(forKey: "flip") != nil }.count, 2)
+        XCTAssertEqual(seconds.subviews.filter { $0.layer.animation(forKey: "flip") != nil }.count, 2, "Animation environment: state=\(UIApplication.shared.applicationState.rawValue), reduceMotion=\(UIAccessibility.isReduceMotionEnabled), enabled=\(UIView.areAnimationsEnabled), bounds=\(seconds.bounds)")
         saveFlipPresentation(window, name: "flip-clock-unfolding")
         try await Task.sleep(nanoseconds: 510_000_000)
         let stack = try XCTUnwrap(clock.subviews.first as? UIStackView)
@@ -731,6 +734,26 @@ final class PhotoPilotUIReviewTests: XCTestCase {
                 XCTAssertFalse(parsed.dateEnabled)
                 XCTAssertFalse(parsed.keepAwakeWhenPaused)
             }
+        }
+    }
+
+    func testPlayerBottomClockDoesNotOverlapControlsOnCompactScreen() async throws {
+        let environment = makeEnvironment()
+        let frameID = try await environment.frameManager.createFrame(name: "Clock clearance")
+        let controller = PlayerViewController(environment: environment, frameID: frameID)
+        controller.loadViewIfNeeded()
+        defer { controller.viewDidDisappear(false) }
+        let values = Mirror(reflecting: controller).children
+        let clock = try XCTUnwrap(values.first { $0.label == "clockStack" }?.value as? UIStackView)
+        let controls = try XCTUnwrap(values.first { $0.label == "controlsCapsule" }?.value as? UIView)
+        clock.isHidden = false
+        controls.isHidden = false
+        for size in [CGSize(width: 320, height: 568), CGSize(width: 568, height: 320)] {
+            controller.view.frame = CGRect(origin: .zero, size: size)
+            controller.view.setNeedsLayout()
+            controller.view.layoutIfNeeded()
+            XCTAssertGreaterThan(controls.bounds.height, 0)
+            XCTAssertLessThanOrEqual(clock.frame.maxY, controls.frame.minY)
         }
     }
 
